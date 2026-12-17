@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState, type ReactNode } from 'react'
+import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useFormStatus } from 'react-dom'
 import { aiAssistAction } from '@/app/actions/ai'
@@ -471,13 +471,13 @@ function TahsildarDecision({
           {editedAi ? (
             <div className="min-w-0">
               <p className="mb-1 text-xs font-medium text-muted">{t('tah.letterChanges')}</p>
-              <div className="max-h-56 overflow-y-auto rounded-md bg-surface p-3 ring-1 ring-line">
+              <ScrollToFirstChange className="max-h-56 overflow-y-auto rounded-md bg-surface p-3 ring-1 ring-line">
                 <RewriteDiff
                   original={editedAi}
                   revised={letter}
                   labels={{ removed: t('hist.diffRemoved'), added: t('hist.diffAdded') }}
                 />
-              </div>
+              </ScrollToFirstChange>
             </div>
           ) : (
             <DialogText label={t('tah.letter')} text={letter} tall />
@@ -544,6 +544,22 @@ function RadioGroup({
           )
         })}
       </RadioGroupRoot>
+    </div>
+  )
+}
+
+// Scroll box that opens at the first change, so the officer sees what they edited without
+// scrolling through the unchanged part of the letter.
+function ScrollToFirstChange({ children, className }: { children: ReactNode; className?: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    const first = el?.querySelector<HTMLElement>('ins, del')
+    if (el && first) el.scrollTop = Math.max(0, first.offsetTop - el.offsetTop - 32)
+  })
+  return (
+    <div ref={box} className={cn('relative', className)}>
+      {children}
     </div>
   )
 }

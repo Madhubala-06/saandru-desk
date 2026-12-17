@@ -3,6 +3,7 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { useFormStatus } from 'react-dom'
+import { cn } from '@/lib/utils'
 import { useT } from './lang-provider'
 import {
   AlertDialog,
@@ -74,7 +75,9 @@ export function ConfirmSubmit({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {children && <div className="flex min-w-0 flex-col gap-3 text-sm">{children}</div>}
-        <AlertDialogFooter className="gap-2 border-t border-line pt-4 sm:items-center sm:gap-2">
+        <AlertDialogFooter
+          className={cn('gap-2 border-t border-line pt-4 sm:items-center sm:gap-2', hold && 'sm:flex-wrap')}
+        >
           <AlertDialogCancel variant="secondary" className="w-full sm:w-auto">
             {t('panel.goBack')}
           </AlertDialogCancel>

@@ -32,8 +32,22 @@ export function HoldConfirm({
     form?.requestSubmit(submitter.current ?? undefined)
   }
 
+  // Rendered inside the dialog footer: the hint is a full-width row above the buttons on wide
+  // screens and sits just above the button on phones (the footer is a reversed column there).
   return (
-    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse sm:items-center sm:gap-3">
+    <>
+      <div className="flex flex-col text-xs leading-snug text-muted sm:order-first sm:basis-full sm:flex-row sm:items-center sm:justify-between sm:pb-1">
+        {plain ? null : <span>{t('hold.hint')}</span>}
+        {!plain && (
+          <button
+            type="button"
+            onClick={() => setPlain(true)}
+            className="-my-1 self-start py-1 underline decoration-zinc-300 underline-offset-2 hover:text-ink sm:self-auto"
+          >
+            {t('hold.fallback')}
+          </button>
+        )}
+      </div>
       <button ref={submitter} type="submit" form={formId} name="action" value={action} hidden tabIndex={-1} />
       {plain ? (
         <Button
@@ -59,18 +73,6 @@ export function HoldConfirm({
           {children}
         </HoldButton>
       )}
-      {!plain && (
-        <div className="flex flex-col text-xs leading-snug text-muted sm:items-end sm:text-right">
-          <span>{t('hold.hint')}</span>
-          <button
-            type="button"
-            onClick={() => setPlain(true)}
-            className="-my-1 self-start py-1 underline decoration-zinc-300 underline-offset-2 hover:text-ink sm:self-end"
-          >
-            {t('hold.fallback')}
-          </button>
-        </div>
-      )}
-    </div>
+    </>
   )
 }

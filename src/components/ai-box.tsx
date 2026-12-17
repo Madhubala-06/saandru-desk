@@ -107,7 +107,7 @@ export function AiBox<T>({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2.5 text-xs">
               <span className="font-medium text-ink">{t('ai.suggestion')}</span>
               <Badge>{result.source === 'gemini' ? 'gemini' : 'rules'}</Badge>
-              {elapsed !== null && (
+              {result.source === 'gemini' && elapsed !== null && (
                 <span className="font-mono text-zinc-500 tabular-nums">{formatElapsed(elapsed)}</span>
               )}
               {fallback && <span className="text-muted">{fallback}</span>}
