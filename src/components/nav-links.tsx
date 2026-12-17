@@ -16,7 +16,7 @@ export function NavLinks({ links }: { links: { href: string; ta: string; en: str
             href={l.href}
             aria-current={active ? 'page' : undefined}
             className={clsx(
-              'flex min-h-11 items-center rounded-lg px-3 text-sm font-medium',
+              'flex min-h-11 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap',
               active ? 'bg-white/15 text-white' : 'text-brand-100 hover:bg-white/10 hover:text-white',
             )}
           >

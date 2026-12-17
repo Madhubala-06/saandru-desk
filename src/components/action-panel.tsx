@@ -122,6 +122,13 @@ function ClerkDocCheck({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
           {app.nameIssue === 'mismatch' && <p lang="ta">ஆவணங்களில் பெயர் பொருந்தவில்லை.</p>}
           <p className="text-xs">Issues found by the automatic check. See the checklist.</p>
         </Alert>
+      ) : app.nameIssue === 'minor' ? (
+        <Alert tone="amber" icon={<AlertTriangle size={18} aria-hidden />}>
+          <p lang="ta">ஆவணங்கள் முழுமை. பெயரின் எழுத்துக்கூட்டலில் சிறு வேறுபாடு உள்ளது; அதே நபரா என உறுதி செய்யவும்.</p>
+          <p className="text-xs">
+            Documents complete. Small spelling difference in the name: confirm it is the same person.
+          </p>
+        </Alert>
       ) : (
         <Alert tone="green" icon={<CheckCircle2 size={18} aria-hidden />}>
           <p lang="ta">தானியங்கிச் சரிபார்ப்பில் குறை இல்லை.</p>
@@ -523,7 +530,7 @@ function StepIntro({ ta, en }: { ta: string; en: string }) {
 }
 
 function Small({ children }: { children: ReactNode }) {
-  return <span className="text-xs font-normal opacity-80">· {children}</span>
+  return <span className="hidden text-xs font-normal opacity-80 sm:inline">· {children}</span>
 }
 
 function ButtonRow({ children }: { children: ReactNode }) {

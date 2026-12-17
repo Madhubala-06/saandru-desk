@@ -1,4 +1,7 @@
+import { Suspense } from 'react'
+import { redirect } from 'next/navigation'
 import { FileCheck2 } from 'lucide-react'
+import { getCurrentUser } from '@/lib/auth'
 import { LoginForm } from './login-form'
 
 export default function LoginPage() {
@@ -16,6 +19,9 @@ export default function LoginPage() {
             <p className="text-sm text-muted">Saandru Desk · வருமானச் சான்றிதழ் பணிப்பாய்வு</p>
           </div>
         </div>
+        <Suspense>
+          <RedirectIfSignedIn />
+        </Suspense>
         <LoginForm />
         <p className="mt-6 text-center text-xs text-muted">
           பாளையங்கோட்டை வட்டம், திருநெல்வேலி மாவட்டம் · மாதிரித் தரவு (demo data)
@@ -23,4 +29,10 @@ export default function LoginPage() {
       </div>
     </main>
   )
+}
+
+async function RedirectIfSignedIn() {
+  const user = await getCurrentUser()
+  if (user) redirect('/')
+  return null
 }

@@ -19,37 +19,52 @@ import { Badge, Bi, Card, CardHeader } from './ui'
 export function Stepper({ status }: { status: Status }) {
   const current = stepNumber(status)
   const closed = status === 'APPROVED' || status === 'REJECTED'
+  const activeStep = STEPS.find((s) => s.step === current)
   return (
-    <ol className="grid grid-cols-4 gap-1.5" aria-label="பணிப்படிகள் (workflow steps)">
-      {STEPS.map((s) => {
-        const done = closed || (current !== null && s.step < current)
-        const active = current === s.step
-        return (
-          <li key={s.step} aria-current={active ? 'step' : undefined} className="flex flex-col gap-1.5">
-            <span
-              className={clsx('h-1.5 rounded-full', done ? 'bg-brand-600' : active ? 'bg-brand-400' : 'bg-gray-200')}
-            />
-            <span className="flex items-center gap-1 text-xs sm:text-sm">
-              {done ? (
-                <Check size={14} className="shrink-0 text-brand-700" aria-hidden />
-              ) : (
-                <CircleDot
-                  size={14}
-                  className={clsx('shrink-0', active ? 'text-brand-600' : 'text-gray-400')}
-                  aria-hidden
-                />
-              )}
-              <span className={clsx('leading-tight', active ? 'font-semibold text-ink' : 'text-muted')}>
-                <span lang="ta">{STATUS_LABELS[s.status].ta}</span>
-                <span className="hidden text-[11px] sm:block">
-                  {s.step}. {STATUS_LABELS[s.status].en}
+    <div>
+      <ol className="grid grid-cols-4 gap-1.5" aria-label="பணிப்படிகள் (workflow steps)">
+        {STEPS.map((s) => {
+          const done = closed || (current !== null && s.step < current)
+          const active = current === s.step
+          return (
+            <li key={s.step} aria-current={active ? 'step' : undefined} className="flex flex-col gap-1.5">
+              <span
+                className={clsx('h-1.5 rounded-full', done ? 'bg-brand-600' : active ? 'bg-brand-400' : 'bg-gray-200')}
+              />
+              <span className="hidden items-center gap-1 text-sm sm:flex">
+                {done ? (
+                  <Check size={14} className="shrink-0 text-brand-700" aria-hidden />
+                ) : (
+                  <CircleDot
+                    size={14}
+                    className={clsx('shrink-0', active ? 'text-brand-600' : 'text-gray-400')}
+                    aria-hidden
+                  />
+                )}
+                <span className={clsx('leading-tight', active ? 'font-semibold text-ink' : 'text-muted')}>
+                  <span lang="ta">{STATUS_LABELS[s.status].ta}</span>
+                  <span className="hidden text-[11px] sm:block">
+                    {s.step}. {STATUS_LABELS[s.status].en}
+                  </span>
                 </span>
               </span>
-            </span>
-          </li>
-        )
-      })}
-    </ol>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mt-2 text-sm sm:hidden">
+        {activeStep ? (
+          <>
+            <span className="font-semibold" lang="ta">
+              படி {activeStep.step}/4: {STATUS_LABELS[activeStep.status].ta}
+            </span>{' '}
+            <span className="text-xs text-muted">· {STATUS_LABELS[activeStep.status].en}</span>
+          </>
+        ) : (
+          <span lang="ta">{STATUS_LABELS[status].ta}</span>
+        )}
+      </p>
+    </div>
   )
 }
 
@@ -265,7 +280,12 @@ export function HistoryTimeline({ events }: { events: ApplicationWithEvents['eve
                   <span className="text-xs text-muted">{label.en}</span>
                 </div>
                 <div className="text-xs text-muted">
-                  <span lang="ta">{e.actor?.name ?? role.ta}</span> · <span lang="ta">{role.ta}</span> ({role.en}) ·{' '}
+                  {e.actor && (
+                    <>
+                      <span lang="ta">{e.actor.name}</span> ·{' '}
+                    </>
+                  )}
+                  <span lang="ta">{role.ta}</span> ({role.en}) ·{' '}
                   <time dateTime={e.createdAt.toISOString()}>{formatDateTimeIST(e.createdAt)}</time>
                 </div>
                 {e.fromStatus && e.toStatus && (

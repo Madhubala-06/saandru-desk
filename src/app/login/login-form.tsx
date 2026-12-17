@@ -86,7 +86,9 @@ export function LoginForm() {
                 <span className="text-sm font-semibold" lang="ta">
                   {ROLE_LABELS[d.role].ta}
                 </span>
-                <span className="text-xs text-muted">{d.email}</span>
+                <span className="text-xs text-muted">
+                  {ROLE_LABELS[d.role].en} · {d.email}
+                </span>
               </span>
             </button>
           ))}

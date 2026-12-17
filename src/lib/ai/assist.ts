@@ -101,10 +101,10 @@ const FAMILY_WORDS: [RegExp, string][] = [
 ]
 
 const INCOME_WORDS: [RegExp, string][] = [
-  [/விவசாய|நெல்|வாழை|தென்னை|நிலம்/, 'விவசாயம்'],
+  [/விவசாய|நெல்|வாழை|தென்னை|கடலை|சாகுபடி/, 'விவசாயம்'],
   [/கூலி|தினக்கூலி|100 நாள்|MGNREGA/i, 'கூலி வேலை'],
   [/சம்பளம்|ஊதியம்|நிறுவன|பணிபுரி/, 'மாத ஊதியம்'],
-  [/கடை|வியாபார|தொழில்/, 'கடை / சுயதொழில்'],
+  [/கடை|வியாபார|தொழில்|தையல்/, 'கடை / சுயதொழில்'],
   [/மாடு|பசு|ஆடு|கால்நடை|பால்/, 'கால்நடை / பால்'],
   [/ஓய்வூதிய|பென்ஷன்/, 'ஓய்வூதியம்'],
 ]
@@ -163,7 +163,7 @@ export type ReviewInput = {
 }
 export type ReviewSuggestion = { recommendation: Recommendation; reasons: string[]; certifiedIncome: number }
 
-function formatReview(s: ReviewSuggestion): string {
+export function formatReview(s: ReviewSuggestion): string {
   return [
     `பரிந்துரை: ${RECOMMENDATION_LABELS[s.recommendation].ta}`,
     `சான்றில் குறிப்பிட வேண்டிய ஆண்டு வருமானம்: ${rupees(s.certifiedIncome)}`,

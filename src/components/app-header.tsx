@@ -14,9 +14,9 @@ export async function AppHeader() {
     <header className="sticky top-0 z-30 border-b border-brand-900 bg-brand-800 text-white">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:px-6">
         <Link href="/" className="flex items-center gap-2 rounded-md py-1 pr-2">
-          <FileCheck2 size={24} aria-hidden />
+          <FileCheck2 size={24} className="shrink-0" aria-hidden />
           <span className="flex flex-col leading-tight">
-            <span className="font-bold" lang="ta">
+            <span className="font-bold whitespace-nowrap" lang="ta">
               சான்று மேசை
             </span>
             <span className="hidden text-[11px] text-brand-100 sm:block">Saandru Desk · REV-103</span>
@@ -32,9 +32,6 @@ export async function AppHeader() {
               <span lang="ta">{role.ta}</span> · {role.en}
             </div>
           </div>
-          <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-medium sm:hidden" lang="ta">
-            {role.ta}
-          </span>
           <form action={logoutAction}>
             <button
               type="submit"

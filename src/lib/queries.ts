@@ -97,6 +97,8 @@ export async function getAllApplications(filters: ListFilters) {
   const rows = await prisma.application.findMany({ where, select: listSelect, orderBy: { dueAt: 'asc' } })
   let items = rows.map((r) => enrich(r, now))
   if (filters.urgency && filters.urgency !== 'ALL') items = items.filter((i) => i.urgency === filters.urgency)
+  // Open files first (most urgent on top), closed files last.
+  items = [...items.filter((i) => i.urgency !== 'closed'), ...items.filter((i) => i.urgency === 'closed')]
   const villages = await prisma.application.findMany({
     distinct: ['villageEn'],
     select: { village: true, villageEn: true },

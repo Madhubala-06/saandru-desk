@@ -126,13 +126,19 @@ function Stat({
     slate: 'text-slate-700 bg-slate-100',
   }[tone]
   return (
-    <Card className="flex items-center gap-3 p-3 sm:p-4">
-      <span className={clsx('flex size-10 shrink-0 items-center justify-center rounded-lg', color)} aria-hidden>
-        {icon}
-      </span>
+    <Card className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
+      <div className="flex items-center gap-2 sm:contents">
+        <span
+          className={clsx('flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10', color)}
+          aria-hidden
+        >
+          {icon}
+        </span>
+        <div className="text-2xl leading-none font-bold sm:hidden">{value}</div>
+      </div>
       <div className="min-w-0">
-        <div className="text-2xl font-bold leading-none">{value}</div>
-        <div className="mt-1 text-sm leading-tight font-medium" lang="ta">
+        <div className="hidden text-2xl leading-none font-bold sm:block">{value}</div>
+        <div className="text-sm leading-tight font-medium sm:mt-1" lang="ta">
           {ta}
         </div>
         <div className="text-[11px] leading-tight text-muted">{en}</div>

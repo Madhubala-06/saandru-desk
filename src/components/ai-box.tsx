@@ -54,7 +54,12 @@ export function AiBox<T>({
             <p className="text-xs text-muted">Suggestion only. You review, edit and decide.</p>
           </div>
         </div>
-        <button type="button" onClick={ask} disabled={pending || disabled} className={buttonStyles.secondary}>
+        <button
+          type="button"
+          onClick={ask}
+          disabled={pending || disabled}
+          className={`${buttonStyles.secondary} sm:shrink-0`}
+        >
           <Wand2 size={18} aria-hidden />
           <span>
             {pending ? 'உருவாக்குகிறது…' : buttonLabel}

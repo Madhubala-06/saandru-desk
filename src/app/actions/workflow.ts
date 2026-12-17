@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { formatReview } from '@/lib/ai/assist'
 import { DOC_CODES } from '@/lib/documents'
 import { dueDateFrom } from '@/lib/sla'
 import { ACTIONS, checkTransition } from '@/lib/workflow'
@@ -104,7 +105,15 @@ export async function workflowAction(_prev: ActionState, formData: FormData): Pr
     update.riRecommendation = input.recommendation
     update.riRemarks = input.note
     update.certifiedIncome = input.certifiedIncome
-    finalText = input.note
+    // Same layout as the AI suggestion, so the history can show whether the officer changed it.
+    finalText = formatReview({
+      recommendation: input.recommendation,
+      certifiedIncome: input.certifiedIncome,
+      reasons: (input.note ?? '')
+        .split('\n')
+        .map((l) => l.replace(/^[•\-\s]+/, '').trim())
+        .filter(Boolean),
+    })
   }
   if (user.role === 'TAHSILDAR') {
     if (!finalText) return { error: 'விண்ணப்பதாரருக்கான கடிதம் தேவை (letter to applicant is required)' }
