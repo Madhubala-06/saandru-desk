@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import type { Recommendation, Status } from '@/lib/workflow'
 import { AiBox } from './ai-box'
 import { ConfirmSubmit } from './confirm-submit'
+import GlareHover from './react-bits/glare-hover'
 import { IncomeDiffNote } from './income-diff-note'
 import { useT } from './lang-provider'
 import { Field, Note } from './ui'
@@ -92,9 +93,11 @@ function SubmitButton({ action, children, disabled }: { action: string; children
   const { pending, data } = useFormStatus()
   const mine = pending && data?.get('action') === action
   return (
-    <Button type="submit" name="action" value={action} className="w-full sm:w-auto" disabled={pending || disabled}>
-      {mine ? t('panel.saving') : children}
-    </Button>
+    <GlareHover borderRadius="6px" glareColor="#ffffff" glareOpacity={0.35} className="w-full sm:w-auto">
+      <Button type="submit" name="action" value={action} className="w-full sm:w-auto" disabled={pending || disabled}>
+        {mine ? t('panel.saving') : children}
+      </Button>
+    </GlareHover>
   )
 }
 

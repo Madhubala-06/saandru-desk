@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { FileWarning, UserX } from 'lucide-react'
 import { personName, villageName } from '@/lib/data-en'
@@ -44,16 +45,16 @@ export function ApplicationList({
         <span>{t('col.sla')}</span>
       </div>
       <ul className="divide-y divide-line">
-        {items.map((a) => {
+        {items.map((a, index) => {
           const open = a.status !== 'APPROVED' && a.status !== 'REJECTED'
           const issues = open ? <Issues item={a} lang={lang} /> : null
           return (
-            <li key={a.id}>
+            <li key={a.id} className="row-in" style={{ '--i': Math.min(index, 12) } as CSSProperties}>
               <Link
                 href={`/applications/${a.id}`}
                 data-row
                 title={a.refNo}
-                className="block px-3 py-2.5 outline-offset-[-2px] hover:bg-zinc-50 focus-visible:bg-zinc-50"
+                className="row-spot block px-3 py-2.5 outline-offset-[-2px] hover:bg-zinc-50 focus-visible:bg-zinc-50"
               >
                 {/* Phones: two lines */}
                 <div className="flex flex-col gap-0.5 md:hidden">

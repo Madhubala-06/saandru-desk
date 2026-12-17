@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { ApplicationList } from '@/components/application-list'
 import { DoneToast } from '@/components/done-toast'
+import Counter from '@/components/react-bits/counter'
 import { QueueSkeleton } from '@/components/skeletons'
 import { withUserRole } from '@/lib/auth'
 import { translator, type MessageKey } from '@/lib/i18n'
@@ -115,7 +116,10 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/'>['searc
                     urgent ? (v === 'overdue' ? 'text-red-700' : 'text-amber-700') : 'text-muted',
                   )}
                 >
-                  {counts[v]}
+                  <span className="sr-only">{counts[v]}</span>
+                  <span aria-hidden>
+                    <Counter value={counts[v]} fontSize={12} fontWeight={500} textColor="currentColor" tabular />
+                  </span>
                 </span>
               </Link>
             )

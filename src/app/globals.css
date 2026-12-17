@@ -172,3 +172,23 @@
     scroll-behavior: smooth;
   }
 }
+
+/* Queue rows (components/application-list.tsx, list-key-nav.tsx): rows rise in one after another
+   on first render, and a soft accent spotlight follows the pointer over a row. */
+.row-in {
+  animation: row-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.row-spot:hover {
+  background-image: radial-gradient(
+    260px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(22, 103, 109, 0.08),
+    transparent 70%
+  );
+}

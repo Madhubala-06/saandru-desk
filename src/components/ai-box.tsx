@@ -6,6 +6,7 @@ import type { AiResponse } from '@/app/actions/ai'
 import type { AiResult } from '@/lib/ai/assist'
 import { useT } from './lang-provider'
 import { formatElapsed, LatticeLoader } from './react-bits/lattice-loader'
+import ShinyText from './react-bits/shiny-text'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 
@@ -89,7 +90,9 @@ export function AiBox<T>({
       <div aria-live="polite">
         {pending && (
           <div className="border-l-2 border-zinc-300 bg-surface px-3 py-2.5" aria-busy="true">
-            <LatticeLoader label={t('ai.working')} />
+            <LatticeLoader
+              label={<ShinyText text={t('ai.working')} color="#52525b" shineColor="#2a9ca1" speed={1.6} />}
+            />
           </div>
         )}
         {error && !pending && (

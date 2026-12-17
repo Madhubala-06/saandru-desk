@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +20,7 @@ const STYLE = `
 
 export const formatElapsed = (ms: number) => `${(Math.floor(ms / 100) / 10).toFixed(1)}s`
 
-export function LatticeLoader({ label, className }: { label: string; className?: string }) {
+export function LatticeLoader({ label, className }: { label: ReactNode; className?: string }) {
   const timer = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const start = performance.now()
