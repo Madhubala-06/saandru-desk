@@ -1,38 +1,46 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { FileCheck2 } from 'lucide-react'
+import { LangProvider } from '@/components/lang-provider'
+import { LanguageToggle } from '@/components/language-toggle'
 import { getCurrentUser } from '@/lib/auth'
+import { translator } from '@/lib/i18n'
+import { getLang } from '@/lib/lang'
 import { LoginForm } from './login-form'
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex size-12 items-center justify-center rounded-xl bg-brand-700 text-white">
-            <FileCheck2 size={26} aria-hidden />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold" lang="ta">
-              சான்று மேசை
-            </h1>
-            <p className="text-sm text-muted">Saandru Desk · வருமானச் சான்றிதழ் பணிப்பாய்வு</p>
-          </div>
-        </div>
-        <Suspense>
-          <RedirectIfSignedIn />
-        </Suspense>
-        <LoginForm />
-        <p className="mt-6 text-center text-xs text-muted">
-          பாளையங்கோட்டை வட்டம், திருநெல்வேலி மாவட்டம் · மாதிரித் தரவு (demo data)
-        </p>
-      </div>
-    </main>
+    <Suspense fallback={<main className="min-h-screen" aria-busy="true" />}>
+      <Login />
+    </Suspense>
   )
 }
 
-async function RedirectIfSignedIn() {
+async function Login() {
   const user = await getCurrentUser()
   if (user) redirect('/')
-  return null
+  const lang = await getLang()
+  const { t } = translator(lang)
+  return (
+    <LangProvider lang={lang}>
+      <main lang={lang} className="flex min-h-screen flex-col">
+        <div className="flex items-center justify-between px-5 py-4 sm:px-8">
+          <span className="flex items-baseline gap-1.5">
+            <span className="font-heading text-[17px] font-semibold tracking-tight" lang="ta">
+              சான்று
+            </span>
+            <span className="font-mono text-[10px] text-muted">REV-103</span>
+          </span>
+          <LanguageToggle lang={lang} label={t('shell.language')} />
+        </div>
+        <div className="flex flex-1 items-start px-5 pt-6 pb-12 sm:px-8 lg:items-center lg:pt-0">
+          <div className="mx-auto w-full max-w-4xl">
+            <h1 className="text-2xl font-semibold">{t('shell.product')}</h1>
+            <p className="mt-1 max-w-md text-sm text-muted">{t('login.tagline')}</p>
+            <LoginForm />
+          </div>
+        </div>
+        <p className="px-5 pb-6 text-xs text-muted sm:px-8">{t('login.footer')}</p>
+      </main>
+    </LangProvider>
+  )
 }
