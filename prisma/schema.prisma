@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CLERK
+  VAO
+  RI
+  TAHSILDAR
+}
+
+enum IncomeType {
+  SALARIED
+  FARMER
+  DAILY_WAGE
+  SELF_EMPLOYED
+}
+
+enum Status {
+  DOC_CHECK
+  FIELD_VERIFICATION
+  RI_REVIEW
+  TAHSILDAR_DECISION
+  RETURNED
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  nameEn       String
+  role         Role
+  createdAt    DateTime @default(now())
+  events       Event[]
+}
+
+model Application {
+  id                String     @id @default(cuid())
+  refNo             String     @unique
+  applicantNameTa   String
+  applicantName     String
+  nameOnAadhaar     String
+  nameOnRationCard  String
+  parentName        String
+  aadhaarLast4      String
+  phoneLast4        String
+  village           String
+  villageEn         String
+  taluk             String
+  district          String
+  purpose           String
+  incomeType        IncomeType
+  declaredIncome    Int
+  documents         String[]
+  status            Status
+  submittedAt       DateTime
+  dueAt             DateTime
+  fieldNotes        String?
+  observedIncome    Int?
+  riRecommendation  String?
+  riRemarks         String?
+  certifiedIncome   Int?
+  returnReason      String?
+  decisionLetter    String?
+  decidedAt         DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  events            Event[]
+
+  @@index([status, dueAt])
+}
+
+model Event {
+  id            String      @id @default(cuid())
+  applicationId String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actorId       String?
+  actor         User?       @relation(fields: [actorId], references: [id])
+  actorRole     String
+  action        String
+  fromStatus    Status?
+  toStatus      Status?
+  note          String?
+  aiSuggestion  String?
+  aiSource      String?
+  finalText     String?
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId, createdAt])
+}
