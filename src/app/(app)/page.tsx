@@ -1,15 +1,14 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Clock, Inbox, Undo2 } from 'lucide-react'
-import clsx from 'clsx'
 import { ApplicationList } from '@/components/application-list'
 import { DoneToast } from '@/components/done-toast'
-import { StatCount } from '@/components/stat-count'
 import { QueueSkeleton } from '@/components/skeletons'
-import { Alert, Bi, Card } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
-import { ACTION_LABELS, ROLE_LABELS, STATUS_LABELS } from '@/lib/labels'
-import { getQueue } from '@/lib/queries'
+import { translator, type MessageKey } from '@/lib/i18n'
+import { ACTION_LABELS, STATUS_LABELS } from '@/lib/labels'
+import { getLang } from '@/lib/lang'
+import { getQueue, type QueueItem } from '@/lib/queries'
+import { cn } from '@/lib/utils'
 import { STEPS, type Action } from '@/lib/workflow'
 
 export default function DashboardPage({ searchParams }: PageProps<'/'>) {
@@ -20,158 +19,119 @@ export default function DashboardPage({ searchParams }: PageProps<'/'>) {
   )
 }
 
+const VIEWS = ['all', 'overdue', 'soon', 'returned'] as const
+type View = (typeof VIEWS)[number]
+
+// The ?view= filter runs on the server: the page is rendered with only the matching files.
+function filterView(view: View, active: QueueItem[], returned: QueueItem[]) {
+  switch (view) {
+    case 'overdue':
+      return active.filter((i) => i.urgency === 'overdue')
+    case 'soon':
+      return active.filter((i) => i.urgency === 'soon')
+    case 'returned':
+      return returned
+    default:
+      return [...active, ...returned]
+  }
+}
+
 async function Dashboard({ searchParams }: { searchParams: PageProps<'/'>['searchParams'] }) {
-  const user = await requireUser()
-  const sp = await searchParams
-  const { active, returned, counts } = await getQueue(user.role)
+  const [user, lang, sp] = await Promise.all([requireUser(), getLang(), searchParams])
+  const { t } = translator(lang)
+  const { active, returned } = await getQueue(user.role)
   const step = STEPS.find((s) => s.role === user.role)!
   const done = typeof sp.done === 'string' && sp.done in ACTION_LABELS ? (sp.done as Action) : null
+  // Returned files wait in the clerk's queue only; other roles do not get that view.
+  const views = VIEWS.filter((v) => v !== 'returned' || user.role === 'CLERK')
+  const requested = typeof sp.view === 'string' ? (sp.view as View) : 'all'
+  const view: View = views.includes(requested) ? requested : 'all'
+  const counts: Record<View, number> = {
+    all: active.length + returned.length,
+    overdue: active.filter((i) => i.urgency === 'overdue').length,
+    soon: active.filter((i) => i.urgency === 'soon').length,
+    returned: returned.length,
+  }
+  const items = filterView(view, active, returned)
+  const refNo = String(sp.ref ?? '')
+  const id = typeof sp.id === 'string' ? sp.id : undefined
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {done && (
         <>
-          <DoneToast
-            ta={ACTION_LABELS[done].ta}
-            en={ACTION_LABELS[done].en}
-            refNo={String(sp.ref ?? '')}
-            id={typeof sp.id === 'string' ? sp.id : undefined}
-          />
+          <DoneToast title={ACTION_LABELS[done][lang]} refNo={refNo} id={id} linkLabel={t('toast.viewHistory')} />
           <noscript>
-            <Alert tone="green" icon={<CheckCircle2 size={18} aria-hidden />}>
-              <span className="font-semibold" lang="ta">
-                {ACTION_LABELS[done].ta}
-              </span>{' '}
-              · {ACTION_LABELS[done].en} · <span className="font-mono">{String(sp.ref ?? '')}</span>
-              {typeof sp.id === 'string' && (
+            <p role="status" className="border-l-2 border-green-600 py-1 pl-3 text-sm">
+              {ACTION_LABELS[done][lang]} · <span className="font-mono text-[13px]">{refNo}</span>
+              {id && (
                 <>
                   {' '}
                   ·{' '}
-                  <Link href={`/applications/${sp.id}`} className="font-semibold underline">
-                    வரலாற்றைப் பார்க்க (view history)
+                  <Link href={`/applications/${id}`} className="underline">
+                    {t('toast.viewHistory')}
                   </Link>
                 </>
               )}
-            </Alert>
+            </p>
           </noscript>
         </>
       )}
 
-      <div>
-        <p className="text-sm text-muted">
-          <span lang="ta">வணக்கம், {user.name}</span> · {ROLE_LABELS[user.role].en}
+      <header>
+        <h1 className="text-xl font-semibold">{t('queue.title')}</h1>
+        <p className="mt-0.5 text-sm text-muted">
+          {t('queue.step', { n: step.step, status: STATUS_LABELS[step.status][lang] })}
         </p>
-        <h1 className="mt-1 text-2xl font-bold">
-          <Bi
-            ta={`படி ${step.step}: ${STATUS_LABELS[step.status].ta}`}
-            en={`Step ${step.step}: ${STATUS_LABELS[step.status].en}. Most urgent first.`}
-          />
-        </h1>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={<Inbox size={20} />} value={counts.queue} ta="என் பணிகள்" en="In my queue" tone="brand" />
-        <Stat
-          icon={<AlertTriangle size={20} />}
-          value={counts.overdue}
-          ta="காலக்கெடு தாண்டியவை"
-          en="Overdue (15 days)"
-          tone="red"
-        />
-        <Stat icon={<Clock size={20} />} value={counts.soon} ta="3 நாளுக்குள்" en="Due in 3 days" tone="amber" />
-        <Stat
-          icon={<Undo2 size={20} />}
-          value={counts.returned}
-          ta="திருப்பி அனுப்பியவை"
-          en="Returned, awaiting docs"
-          tone="slate"
-        />
-      </div>
-
-      <section aria-labelledby="queue-h">
-        <h2 id="queue-h" className="mb-3 text-lg font-semibold">
-          <Bi ta="இப்போது கவனிக்க வேண்டியவை" en="Needs attention now: sorted by days left" inline />
-        </h2>
-        {active.length ? (
-          <ApplicationList items={active} />
-        ) : (
-          <EmptyState ta="உங்கள் பணிப்பட்டியலில் எதுவும் இல்லை" en="Nothing waiting for you. Good work." />
-        )}
-      </section>
-
-      {user.role === 'CLERK' && (
-        <section aria-labelledby="returned-h">
-          <h2 id="returned-h" className="mb-1 text-lg font-semibold">
-            <Bi ta="ஆவணங்களுக்காகக் காத்திருப்பவை" en="Returned: waiting for the citizen's documents" inline />
-          </h2>
-          <p className="mb-3 text-sm text-muted">
-            ஆவணங்கள் வந்ததும் திறந்து &quot;ஆவணங்கள் பெறப்பட்டன&quot; என்பதை அழுத்தவும் · Open and mark documents received to
-            restart.
-          </p>
-          {returned.length ? (
-            <ApplicationList items={returned} />
-          ) : (
-            <EmptyState ta="காத்திருக்கும் விண்ணப்பங்கள் இல்லை" en="No returned applications" />
-          )}
-        </section>
-      )}
-    </div>
-  )
-}
-
-function Stat({
-  icon,
-  value,
-  ta,
-  en,
-  tone,
-}: {
-  icon: React.ReactNode
-  value: number
-  ta: string
-  en: string
-  tone: 'brand' | 'red' | 'amber' | 'slate'
-}) {
-  const color = {
-    brand: 'text-brand-700 bg-brand-50',
-    red: 'text-red-700 bg-red-50',
-    amber: 'text-amber-800 bg-amber-50',
-    slate: 'text-slate-700 bg-slate-100',
-  }[tone]
-  return (
-    <Card className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-      <div className="flex items-center gap-2 sm:contents">
-        <span
-          className={clsx('flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10', color)}
-          aria-hidden
+      <div>
+        <nav
+          aria-label={t('queue.views')}
+          className="-mx-4 flex overflow-x-auto px-2 shadow-[inset_0_-1px_0_var(--color-line)] [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0"
         >
-          {icon}
-        </span>
-        <div className="text-2xl leading-none font-bold sm:hidden">
-          <StatCount value={value} />
-        </div>
+          {views.map((v) => {
+            const current = v === view
+            const urgent = (v === 'overdue' && counts.overdue > 0) || (v === 'soon' && counts.soon > 0)
+            return (
+              <Link
+                key={v}
+                href={v === 'all' ? '/' : `/?view=${v}`}
+                aria-current={current ? 'page' : undefined}
+                scroll={false}
+                className={cn(
+                  'relative flex min-h-11 shrink-0 items-center gap-1.5 px-2 text-sm whitespace-nowrap sm:min-h-9 sm:px-2.5',
+                  'after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 sm:after:inset-x-2.5',
+                  current ? 'font-medium text-ink after:bg-ink' : 'text-muted hover:text-ink',
+                )}
+              >
+                {t(`view.${v}` as MessageKey)}
+                <span
+                  className={cn(
+                    'text-xs tabular-nums',
+                    urgent ? (v === 'overdue' ? 'text-red-700' : 'text-amber-700') : 'text-muted',
+                  )}
+                >
+                  {counts[v]}
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+        {view === 'returned' && (
+          <p className="border-b border-line px-3 py-2 text-[13px] text-muted">{t('queue.returnedHint')}</p>
+        )}
+        {items.length ? (
+          <>
+            <ApplicationList items={items} lang={lang} topBorder={false} />
+            <p className="mt-2 hidden text-xs text-muted md:block">{t('queue.keys')}</p>
+          </>
+        ) : (
+          <p className="border-b border-line py-12 text-center text-sm text-muted">
+            {view === 'all' ? t('queue.emptyAll') : t('queue.empty')}
+          </p>
+        )}
       </div>
-      <div className="min-w-0">
-        <div className="hidden text-2xl leading-none font-bold sm:block">
-          <StatCount value={value} />
-        </div>
-        <div className="text-sm leading-tight font-medium sm:mt-1" lang="ta">
-          {ta}
-        </div>
-        <div className="text-[11px] leading-tight text-muted">{en}</div>
-      </div>
-    </Card>
-  )
-}
-
-function EmptyState({ ta, en }: { ta: string; en: string }) {
-  return (
-    <Card className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <CheckCircle2 size={28} className="text-green-700" aria-hidden />
-      <p className="font-medium" lang="ta">
-        {ta}
-      </p>
-      <p className="text-sm text-muted">{en}</p>
-    </Card>
+    </div>
   )
 }
