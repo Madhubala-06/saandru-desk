@@ -29,6 +29,7 @@ const cookie = (role, lang = 'ta') => `saandru_session=${token(users[role].id, r
 
 const routes = [
   ['/login', null],
+  ['/', null],
   ['/', 'CLERK'],
   ['/', 'TAHSILDAR'],
   [`/applications/${app.id}`, 'TAHSILDAR'],
@@ -67,7 +68,7 @@ for (const [path, role] of routes) {
   const times = []
   for (let i = 0; i < runs; i++) times.push((await timed(path, role)).ms)
   const js = await jsSize(warm.html)
-  const label = `${path.replace(app.id, '[id]')}${role ? ` (${role})` : ''}`
+  const label = `${path.replace(app.id, '[id]')}${role ? ` (${role})` : path === '/' ? ' (signed out: landing)' : ''}`
   console.log(
     `${label.padEnd(36)} status ${warm.status}  median ${median(times).toFixed(0)} ms  p90 ${p90(times).toFixed(0)} ms  JS ${js.files} files ${js.kb} kB (${js.gzKb} kB gzip)`,
   )
