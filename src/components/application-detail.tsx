@@ -128,7 +128,7 @@ export function DetailsSection({ app, lang }: { app: ApplicationDetail; lang: La
     [t('f.due'), formatDateIST(app.dueAt)],
   ]
   return (
-    <Section title={t('sec.details')} id="sec-details" className="border-t-0 pt-0 lg:border-t lg:pt-5">
+    <Section title={t('sec.details')} id={`${app.id}-sec-details`} className="border-t-0 pt-0 lg:border-t lg:pt-5">
       <dl className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-[minmax(9rem,15rem)_1fr]">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
@@ -155,7 +155,7 @@ export function DocumentsSection({ app, lang }: { app: ApplicationDetail; lang: 
     <>
       <Section
         title={t('sec.documents')}
-        id="sec-docs"
+        id={`${app.id}-sec-docs`}
         className="border-t-0 pt-0 lg:border-t lg:pt-5"
         meta={
           docs.complete ? (
@@ -181,7 +181,7 @@ export function DocumentsSection({ app, lang }: { app: ApplicationDetail; lang: 
           ))}
         </ul>
       </Section>
-      <Section title={t('sec.names')} id="sec-names" meta={t('names.against', { name: app.applicantName })}>
+      <Section title={t('sec.names')} id={`${app.id}-sec-names`} meta={t('names.against', { name: app.applicantName })}>
         <ul className="divide-y divide-line border-y border-line text-sm">
           {names.checks.map((c) => {
             const Icon = c.result === 'match' ? UserCheck : UserX
@@ -207,7 +207,7 @@ export function VerificationSection({ app, lang }: { app: ApplicationDetail; lan
   const { t } = translator(lang)
   const diff = incomeDifference(app.declaredIncome, app.observedIncome)
   return (
-    <Section title={t('sec.verification')} id="sec-verification">
+    <Section title={t('sec.verification')} id={`${app.id}-sec-verification`}>
       <div className="flex flex-col gap-5 text-sm">
         {app.fieldNotes && (
           <div>
@@ -274,14 +274,16 @@ export function VerificationSection({ app, lang }: { app: ApplicationDetail; lan
 }
 
 // Streams in after the rest of the page (see HistorySkeleton): the event log is the slowest part.
-export async function History({ events, lang }: { events: Promise<HistoryEvent[]>; lang: Lang }) {
-  return <HistorySection events={await events} lang={lang} />
+export async function History({ appId, events, lang }: { appId: string; events: Promise<HistoryEvent[]>; lang: Lang }) {
+  return <HistorySection appId={appId} events={await events} lang={lang} />
 }
 
-export function HistorySection({ events, lang }: { events: HistoryEvent[]; lang: Lang }) {
+// Ids carry the application id: Next.js keeps recently visited pages mounted (hidden), so plain
+// ids would repeat across files.
+export function HistorySection({ appId, events, lang }: { appId: string; events: HistoryEvent[]; lang: Lang }) {
   const { t } = translator(lang)
   return (
-    <Section title={t('sec.history')} id="sec-history" className="border-t-0 pt-0 lg:border-t lg:pt-5">
+    <Section title={t('sec.history')} id={`${appId}-sec-history`} className="border-t-0 pt-0 lg:border-t lg:pt-5">
       <ol className="flex flex-col">
         {[...events].reverse().map((e, i, arr) => {
           const label = ACTION_LABELS[e.action as keyof typeof ACTION_LABELS] ?? { ta: e.action, en: e.action }

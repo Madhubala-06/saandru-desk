@@ -121,7 +121,7 @@ async function ApplicationDetail({ params }: { params: PageProps<'/applications/
       <Tabs defaultValue="action" className="gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-10">
         <TabsList
           variant="line"
-          className="sticky top-13 z-20 -mx-4 flex h-auto w-auto justify-start gap-0 rounded-none border-b border-line bg-white px-2 group-data-[orientation=horizontal]/tabs:h-auto sm:-mx-6 sm:px-4 lg:hidden"
+          className="sticky top-13 z-20 -mx-4 flex h-auto w-auto justify-start gap-0 overflow-x-auto rounded-none [scrollbar-width:none] border-b border-line bg-white px-2 group-data-[orientation=horizontal]/tabs:h-auto sm:-mx-6 sm:px-4 lg:hidden"
         >
           {TABS.map((v) => (
             <TabsTrigger
@@ -146,7 +146,7 @@ async function ApplicationDetail({ params }: { params: PageProps<'/applications/
           </TabsContent>
           <TabsContent value="history" forceMount tabIndex={-1} className={panelClass}>
             <Suspense fallback={<HistorySkeleton />}>
-              <History events={history} lang={lang} />
+              <History appId={app.id} events={history} lang={lang} />
             </Suspense>
           </TabsContent>
         </div>

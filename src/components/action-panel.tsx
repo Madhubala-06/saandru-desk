@@ -60,9 +60,9 @@ export function ActionPanel({ app }: { app: PanelApp }) {
   })()
 
   return (
-    <section aria-labelledby="action-h" className="rounded-lg border border-line bg-white">
+    <section aria-labelledby={`${app.id}-action-h`} className="rounded-lg border border-line bg-white">
       <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
-        <h2 id="action-h" className="text-[15px] font-semibold">
+        <h2 id={`${app.id}-action-h`} className="text-[15px] font-semibold">
           {t('panel.title')}
         </h2>
         <span className="text-xs text-muted">{STATUS_LABELS[app.status][lang]}</span>
@@ -120,15 +120,15 @@ function ClerkDocCheck({ app, setAi, formId, resetKey }: { app: PanelApp; setAi:
       )}
       <AiBox
         buttonLabel={hasIssues ? t('clerk.aiMessage') : t('clerk.aiSummary')}
-        fieldId="note"
+        fieldId={`${app.id}-note`}
         request={() => aiAssistAction({ applicationId: app.id, step: 'doc' })}
         onUse={(r) => {
           setNote(r.text)
           setAi({ text: r.text, source: r.source })
         }}
       />
-      <Field label={t('clerk.note')} htmlFor="note" hint={t('clerk.noteHint')}>
-        <Textarea id="note" name="note" value={note} onChange={(e) => setNote(e.target.value)} />
+      <Field label={t('clerk.note')} htmlFor={`${app.id}-note`} hint={t('clerk.noteHint')}>
+        <Textarea id={`${app.id}-note`} name="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {hasIssues && (
         <label className="flex min-h-11 items-start gap-2.5 text-sm sm:min-h-0">
@@ -190,8 +190,8 @@ function ClerkReturned({ app }: { app: PanelApp }) {
           ))}
         </div>
       </fieldset>
-      <Field label={t('panel.noteOptional')} htmlFor="note">
-        <Textarea id="note" name="note" className="min-h-20" />
+      <Field label={t('panel.noteOptional')} htmlFor={`${app.id}-note`}>
+        <Textarea id={`${app.id}-note`} name="note" className="min-h-20" />
       </Field>
       <ButtonRow>
         <SubmitButton action="DOCS_RECEIVED">{t('returned.submit')}</SubmitButton>
@@ -212,9 +212,9 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
   return (
     <>
       <Intro>{t('vao.intro')}</Intro>
-      <Field label={t('vao.notes')} htmlFor="note" hint={t('vao.notesHint')}>
+      <Field label={t('vao.notes')} htmlFor={`${app.id}-note`} hint={t('vao.notesHint')}>
         <Textarea
-          id="note"
+          id={`${app.id}-note`}
           name="note"
           required
           className="min-h-36"
@@ -225,9 +225,9 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         />
         <VoiceDictation onText={(text) => setNotes((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))} />
       </Field>
-      <Field label={t('vao.income')} htmlFor="observedIncome">
+      <Field label={t('vao.income')} htmlFor={`${app.id}-observedIncome`}>
         <Input
-          id="observedIncome"
+          id={`${app.id}-observedIncome`}
           name="observedIncome"
           inputMode="numeric"
           required
@@ -249,7 +249,7 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
       )}
       <AiBox<FieldSummary>
         buttonLabel={t('vao.ai')}
-        fieldId="finalText"
+        fieldId={`${app.id}-finalText`}
         disabled={!notes.trim()}
         disabledHint={t('vao.aiDisabled')}
         request={() =>
@@ -261,8 +261,13 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
           if (!income && r.data?.observedIncome) setIncome(String(r.data.observedIncome))
         }}
       />
-      <Field label={t('vao.summary')} htmlFor="finalText">
-        <Textarea id="finalText" name="finalText" value={summary} onChange={(e) => setSummary(e.target.value)} />
+      <Field label={t('vao.summary')} htmlFor={`${app.id}-finalText`}>
+        <Textarea
+          id={`${app.id}-finalText`}
+          name="finalText"
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+        />
       </Field>
       <ButtonRow>
         <SubmitButton action="FORWARD" disabled={!notes.trim() || !income}>
@@ -285,7 +290,7 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
       <Intro>{t('ri.intro')}</Intro>
       <AiBox<ReviewSuggestion>
         buttonLabel={t('ri.ai')}
-        fieldId="note"
+        fieldId={`${app.id}-note`}
         request={() => aiAssistAction({ applicationId: app.id, step: 'review' })}
         onUse={(r) => {
           if (r.data) {
@@ -297,6 +302,7 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         }}
       />
       <RadioGroup
+        idPrefix={app.id}
         name="recommendation"
         legend={t('ri.rec')}
         value={rec}
@@ -306,9 +312,9 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
           label: RECOMMENDATION_LABELS[k][lang],
         }))}
       />
-      <Field label={t('ri.certified')} htmlFor="certifiedIncome">
+      <Field label={t('ri.certified')} htmlFor={`${app.id}-certifiedIncome`}>
         <Input
-          id="certifiedIncome"
+          id={`${app.id}-certifiedIncome`}
           name="certifiedIncome"
           inputMode="numeric"
           required
@@ -317,8 +323,14 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
           onChange={(e) => setCertified(e.target.value.replace(/[^\d,]/g, ''))}
         />
       </Field>
-      <Field label={t('ri.remarks')} htmlFor="note">
-        <Textarea id="note" name="note" required value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+      <Field label={t('ri.remarks')} htmlFor={`${app.id}-note`}>
+        <Textarea
+          id={`${app.id}-note`}
+          name="note"
+          required
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+        />
       </Field>
       <ButtonRow>
         <SubmitButton action="FORWARD" disabled={!rec || !remarks.trim()}>
@@ -367,6 +379,7 @@ function TahsildarDecision({
     <>
       <Intro>{t('tah.intro')}</Intro>
       <RadioGroup
+        idPrefix={app.id}
         name="decision"
         legend={t('tah.decision')}
         value={decision}
@@ -382,9 +395,9 @@ function TahsildarDecision({
         }))}
       />
       {needsReason ? (
-        <Field label={t('tah.reason')} htmlFor="note">
+        <Field label={t('tah.reason')} htmlFor={`${app.id}-note`}>
           <Textarea
-            id="note"
+            id={`${app.id}-note`}
             name="note"
             required
             className="min-h-20"
@@ -393,9 +406,9 @@ function TahsildarDecision({
           />
         </Field>
       ) : (
-        <Field label={t('tah.certified')} htmlFor="certifiedIncome">
+        <Field label={t('tah.certified')} htmlFor={`${app.id}-certifiedIncome`}>
           <Input
-            id="certifiedIncome"
+            id={`${app.id}-certifiedIncome`}
             name="certifiedIncome"
             inputMode="numeric"
             required
@@ -407,7 +420,7 @@ function TahsildarDecision({
       )}
       <AiBox
         buttonLabel={t('tah.ai')}
-        fieldId="finalText"
+        fieldId={`${app.id}-finalText`}
         disabled={needsReason && !reason.trim()}
         disabledHint={t('tah.aiDisabled')}
         request={() =>
@@ -424,9 +437,9 @@ function TahsildarDecision({
           setAi({ text: r.text, source: r.source })
         }}
       />
-      <Field label={t('tah.letter')} htmlFor="finalText">
+      <Field label={t('tah.letter')} htmlFor={`${app.id}-finalText`}>
         <Textarea
-          id="finalText"
+          id={`${app.id}-finalText`}
           name="finalText"
           required
           className="min-h-44"
@@ -501,19 +514,21 @@ function ButtonRow({ children }: { children: ReactNode }) {
 // Compact radio list (shadcn/ui RadioGroup on Radix): hairline rows in one box. The whole row
 // is the label, and arrow keys move between options.
 function RadioGroup({
+  idPrefix,
   name,
   legend,
   value,
   onChange,
   options,
 }: {
+  idPrefix: string
   name: string
   legend: string
   value: string
   onChange: (v: string) => void
   options: { value: string; label: string; hint?: string }[]
 }) {
-  const legendId = `${name}-legend`
+  const legendId = `${idPrefix}-${name}-legend`
   return (
     <div>
       <p id={legendId} className="mb-1.5 text-[13px] font-medium">
@@ -527,7 +542,7 @@ function RadioGroup({
         className="gap-0 divide-y divide-line rounded-md border border-line"
       >
         {options.map((o) => {
-          const id = `${name}-${o.value}`
+          const id = `${idPrefix}-${name}-${o.value}`
           return (
             <label
               key={o.value}
