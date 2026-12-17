@@ -28,3 +28,10 @@ export async function logoutAction() {
   await destroySession()
   redirect('/login')
 }
+
+// "Try it as any role" on the landing page: a form posting a demo account's email and password.
+// It goes through loginAction like the login form; on failure the login page explains more.
+export async function demoSignInAction(formData: FormData) {
+  const state = await loginAction({}, formData)
+  if (state.error) redirect('/login')
+}

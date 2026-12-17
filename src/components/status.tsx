@@ -76,11 +76,7 @@ export function SlaMeter({
           className={cn('inline-flex items-center gap-2 text-[13px] whitespace-nowrap', className)}
           tabIndex={focusable ? 0 : undefined}
         >
-          <span className="flex gap-px" aria-hidden>
-            {Array.from({ length: SLA_DAYS }, (_, i) => (
-              <span key={i} className={cn('h-2 w-[3px] rounded-[1px]', i < used ? FILL[urgency] : 'bg-zinc-200')} />
-            ))}
-          </span>
+          <SlaSegments urgency={urgency} used={used} />
           <span className={TEXT_TONE[urgency]}>{text}</span>
         </span>
       </TooltipTrigger>
@@ -88,3 +84,16 @@ export function SlaMeter({
     </Tooltip>
   )
 }
+
+// The 15 thin segments on their own (no text, no tooltip). Also used by the landing page preview.
+export function SlaSegments({ urgency, used }: { urgency: Urgency; used: number }) {
+  return (
+    <span className="flex gap-px" aria-hidden>
+      {Array.from({ length: SLA_DAYS }, (_, i) => (
+        <span key={i} className={cn('h-2 w-[3px] rounded-[1px]', i < used ? FILL[urgency] : 'bg-zinc-200')} />
+      ))}
+    </span>
+  )
+}
+
+export const SLA_TEXT_TONE = TEXT_TONE
