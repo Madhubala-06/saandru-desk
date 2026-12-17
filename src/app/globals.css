@@ -4,48 +4,55 @@
 /* No dark mode: only a .dark class (never set) turns on shadcn's dark: styles, not the OS setting. */
 @custom-variant dark (&:is(.dark *));
 
+/*
+  Visual system: neutral zinc greys, one accent (deep petrol, the `brand` scale) used only for
+  primary actions, focus rings and the active nav item. Red / amber / green only carry meaning.
+  Small radius, hairline borders, no shadows except popovers and dialogs.
+*/
 @theme {
-  --font-sans: var(--font-tamil), var(--font-latin), ui-sans-serif, system-ui, sans-serif;
-  --color-brand-50: #eef6f7;
-  --color-brand-100: #d5e9ec;
-  --color-brand-200: #a9d2d8;
-  --color-brand-300: #7bbac3;
-  --color-brand-400: #4d9ca8;
-  --color-brand-500: #2b7f8c;
-  --color-brand-600: #1f6874;
-  --color-brand-700: #19545e;
-  --color-brand-800: #15434b;
-  --color-brand-900: #0f3238;
-  --color-ink: #1c2430;
-  --color-muted: #5b6573;
-  --color-line: #dfe3e8;
-  --color-surface: #f6f7f9;
+  /* Latin glyphs come from Inter; Tamil glyphs fall through to the Tamil fonts. */
+  --font-sans: var(--font-inter), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter), var(--font-anek), var(--font-tamil), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --color-brand-50: #eff6f6;
+  --color-brand-100: #d7eaea;
+  --color-brand-200: #aed4d5;
+  --color-brand-300: #7db9bb;
+  --color-brand-400: #4c9a9e;
+  --color-brand-500: #297e83;
+  --color-brand-600: #16676d;
+  --color-brand-700: #0f555b;
+  --color-brand-800: #0c454a;
+  --color-brand-900: #0a373b;
+  --color-ink: #18181b;
+  --color-muted: #6b6b74;
+  --color-line: #e4e4e7;
+  --color-surface: #fafafa;
 }
 
 /*
-  shadcn/ui theme tokens, mapped onto the brand palette above so the Radix-based
-  components (select, dialog, tabs, ...) look like the rest of the app. Light mode only.
+  shadcn/ui theme tokens. Light mode only.
   Note: `text-muted` stays the app's grey text colour; shadcn's muted surface uses `bg-surface`.
 */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.375rem;
   --background: #ffffff;
-  --foreground: #1c2430;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #1c2430;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #1c2430;
-  --primary: #19545e;
+  --popover-foreground: #18181b;
+  --primary: #0f555b;
   --primary-foreground: #ffffff;
-  --secondary: #eef6f7;
-  --secondary-foreground: #15434b;
-  --muted-foreground: #5b6573;
-  --accent: #eef6f7;
-  --accent-foreground: #0f3238;
-  --destructive: #b91c1c;
-  --border: #dfe3e8;
-  --input: #d1d5db;
-  --ring: #2b7f8c;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted-foreground: #6b6b74;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #b42318;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #16676d;
 }
 
 @theme inline {
@@ -66,30 +73,44 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* Everything is 4-6px: no pill shapes or big rounded cards. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 8px;
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+/* Element defaults live in the base layer so Tailwind utilities can still override them. */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-body {
-  background: var(--color-surface);
-  color: var(--color-ink);
-  line-height: 1.6;
-}
+  body {
+    background: #ffffff;
+    color: var(--color-ink);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    font-feature-settings: 'cv11', 'ss01';
+  }
 
-/* Tamil script needs a little more room between lines than Latin text. */
-:lang(ta) {
-  line-height: 1.7;
-}
+  /* Tamil script needs a little more room between lines than Latin text. */
+  :lang(ta) {
+    line-height: 1.65;
+  }
 
-:focus-visible {
-  outline: 3px solid var(--color-brand-500);
-  outline-offset: 2px;
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -99,10 +120,10 @@ body {
   }
 }
 
-/* The search box inside the village picker shows focus as a brand underline instead of a clipped outline. */
+/* Search boxes inside command lists show focus as an accent underline instead of a clipped outline. */
 [cmdk-input]:focus-visible {
   outline: none;
 }
 [data-slot='command-input-wrapper']:focus-within {
-  box-shadow: inset 0 -2px 0 var(--color-brand-500);
+  box-shadow: inset 0 -1px 0 var(--color-brand-600);
 }

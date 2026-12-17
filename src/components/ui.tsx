@@ -1,111 +1,36 @@
-import clsx from 'clsx'
-import type { ComponentProps, ReactNode } from 'react'
-import { Badge as BadgeBase } from './ui/badge'
+import type { ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, CircleAlert, Info } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { buttonVariants } from './ui/button'
 
 export { Skeleton } from './ui/skeleton'
-
-// Tamil label with a small English helper underneath or beside it.
-export function Bi({
-  ta,
-  en,
-  inline = false,
-  className,
-}: {
-  ta: string
-  en: string
-  inline?: boolean
-  className?: string
-}) {
-  if (inline)
-    return (
-      <span className={className}>
-        <span lang="ta">{ta}</span>{' '}
-        <span className="text-[0.8em] font-normal text-muted" lang="en">
-          · {en}
-        </span>
-      </span>
-    )
-  return (
-    <span className={clsx('flex flex-col', className)}>
-      <span lang="ta">{ta}</span>
-      <span className="text-xs font-normal text-muted" lang="en">
-        {en}
-      </span>
-    </span>
-  )
-}
-
-export function Card({ className, ...props }: ComponentProps<'section'>) {
-  return <section className={clsx('rounded-xl border border-line bg-white', className)} {...props} />
-}
-
-export function CardHeader({
-  title,
-  en,
-  icon,
-  right,
-}: {
-  title: string
-  en: string
-  icon?: ReactNode
-  right?: ReactNode
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        {icon && <span className="text-brand-700">{icon}</span>}
-        <Bi ta={title} en={en} />
-      </h2>
-      {right}
-    </div>
-  )
-}
-
-type Tone = 'neutral' | 'brand' | 'red' | 'amber' | 'green' | 'slate'
-
-const toneClass: Record<Tone, string> = {
-  neutral: 'bg-gray-100 text-gray-800 border-gray-200',
-  brand: 'bg-brand-50 text-brand-800 border-brand-200',
-  red: 'bg-red-50 text-red-800 border-red-200',
-  amber: 'bg-amber-50 text-amber-900 border-amber-200',
-  green: 'bg-green-50 text-green-800 border-green-200',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200',
-}
-
-// Soft coloured pill. Built on the shadcn/ui Badge (see ./ui/badge for the tones).
-export function Badge({ tone = 'neutral', ...props }: { tone?: Tone } & ComponentProps<'span'>) {
-  return <BadgeBase variant={tone} {...props} />
-}
 
 // Class names for links and native buttons that should look like buttons.
 // Backed by the shadcn/ui button variants so <Button> and these stay in sync.
 export const buttonStyles = {
   primary: buttonVariants(),
-  approve: buttonVariants({ variant: 'approve' }),
   danger: buttonVariants({ variant: 'destructive' }),
-  warn: buttonVariants({ variant: 'warn' }),
   secondary: buttonVariants({ variant: 'secondary' }),
   ghost: buttonVariants({ variant: 'ghost', size: 'sm' }),
+  small: buttonVariants({ variant: 'secondary', size: 'sm' }),
 }
 
+// A labelled form field. One language only; the hint sits under the control.
 export function Field({
   label,
-  en,
   htmlFor,
   hint,
   children,
 }: {
   label: string
-  en: string
   htmlFor: string
   hint?: string
   children: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-semibold">
-        <Bi ta={label} en={en} inline />
+      <label htmlFor={htmlFor} className="text-[13px] font-medium">
+        {label}
       </label>
       {children}
       {hint && <p className="text-xs text-muted">{hint}</p>}
@@ -113,21 +38,68 @@ export function Field({
   )
 }
 
-export function Alert({
-  tone,
-  icon,
+// Section inside the application "file": a heading and a hairline divider, no box.
+export function Section({
+  title,
+  meta,
   children,
+  className,
+  id,
 }: {
-  tone: 'red' | 'amber' | 'green' | 'brand'
-  icon?: ReactNode
+  title: string
+  meta?: ReactNode
   children: ReactNode
+  className?: string
+  id?: string
 }) {
+  return (
+    <section aria-labelledby={id} className={cn('border-t border-line pt-5', className)}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 id={id} className="text-[15px] font-semibold">
+          {title}
+        </h2>
+        {meta && <div className="text-[13px] text-muted">{meta}</div>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+const NOTE_ICON = { red: CircleAlert, amber: AlertTriangle, green: CheckCircle2, neutral: Info }
+
+// Short inline message. Only warnings get a light tint; good news and info stay plain text.
+export function Note({
+  tone,
+  children,
+  className,
+}: {
+  tone: 'red' | 'amber' | 'green' | 'neutral'
+  children: ReactNode
+  className?: string
+}) {
+  const Icon = NOTE_ICON[tone]
   return (
     <div
       role={tone === 'red' ? 'alert' : 'status'}
-      className={clsx('flex gap-3 rounded-lg border px-4 py-3 text-sm', toneClass[tone])}
+      className={cn(
+        'flex gap-2 text-sm',
+        tone === 'red' && 'rounded-md bg-red-50 px-3 py-2 text-red-900',
+        tone === 'amber' && 'rounded-md bg-amber-50 px-3 py-2 text-amber-950',
+        (tone === 'green' || tone === 'neutral') && 'text-zinc-700',
+        className,
+      )}
     >
-      {icon && <span className="mt-0.5 shrink-0">{icon}</span>}
+      <Icon
+        size={15}
+        className={cn(
+          'mt-[3px] shrink-0',
+          tone === 'red' && 'text-red-700',
+          tone === 'amber' && 'text-amber-700',
+          tone === 'green' && 'text-green-700',
+          tone === 'neutral' && 'text-muted',
+        )}
+        aria-hidden
+      />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
