@@ -247,7 +247,8 @@ cookie and times full responses (including streamed parts) and sums the JavaScri
 | `/applications`                              | 1221 ms         | 505 ms         |
 | `/login`                                     | 11 ms           | 10 ms          |
 
-With the database on the same machine (no added delay) all pages answer in 10 to 24 ms before and after; after is a few
+The detail and All pages make 4 to 5 queries at once, so with a pool of 3 some wait for a free connection (production
+uses a pool of 5). With the database on the same machine (no added delay) all pages answer in 10 to 24 ms before and after; after is a few
 milliseconds slower there (for example 14 → 18 ms for the queue), which is within noise at that scale.
 
 | JavaScript loaded on first visit (gzip) | Before | After  |
@@ -258,8 +259,7 @@ milliseconds slower there (for example 14 → 18 ms for the queue), which is wit
 | `/applications`                         | 258 kB | 252 kB |
 
 Driver test (Prisma alone through the same proxy, a one-off script not kept in the repo; connect + one page's three
-queries): at 230 ms round trip
-1438 / 1451 ms with the built-in engine vs 765 / 737 ms with node-postgres; at about 2 ms round trip 64 to 200 ms vs
+queries): at 230 ms round trip 1438 / 1451 ms with the built-in engine vs 765 / 737 ms with node-postgres; at about 2 ms round trip 64 to 200 ms vs
 37 to 48 ms. Warm queries took the same time with both.
 
 Language toggle in the local production build: the toggle shows the new choice 1 to 20 ms after the click and the page
