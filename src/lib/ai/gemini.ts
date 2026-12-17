@@ -7,7 +7,19 @@ export function geminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim())
 }
 
+// Gemini sometimes answers 429/503 when busy. Try once more after a short pause, then give up
+// so the caller can fall back to rules.
 export async function callGemini(prompt: string, opts: { json?: boolean } = {}): Promise<string> {
+  try {
+    return await callGeminiOnce(prompt, opts)
+  } catch (err) {
+    if (!(err instanceof Error && /HTTP (429|500|503)/.test(err.message))) throw err
+    await new Promise((r) => setTimeout(r, 800))
+    return callGeminiOnce(prompt, opts)
+  }
+}
+
+async function callGeminiOnce(prompt: string, opts: { json?: boolean }): Promise<string> {
   const key = process.env.GEMINI_API_KEY?.trim()
   if (!key) throw new Error('GEMINI_API_KEY not set')
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
