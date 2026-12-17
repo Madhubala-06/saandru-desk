@@ -19,6 +19,7 @@ export function RubberSegment({
   name,
   label,
   className,
+  tone = 'light',
 }: {
   items: SegmentItem[]
   value: string
@@ -26,6 +27,7 @@ export function RubberSegment({
   name: string
   label: string
   className?: string
+  tone?: 'light' | 'dark'
 }) {
   const index = Math.max(
     0,
@@ -36,13 +38,17 @@ export function RubberSegment({
       role="group"
       aria-label={label}
       className={cn(
-        'relative isolate inline-grid auto-cols-fr grid-flow-col rounded-md border border-line bg-white p-0.5 text-[13px]',
+        'relative isolate inline-grid auto-cols-fr grid-flow-col rounded-md border p-0.5 text-[13px]',
+        tone === 'dark' ? 'border-white/15 bg-white/5' : 'border-line bg-white',
         className,
       )}
     >
       <span
         aria-hidden
-        className="absolute inset-y-0.5 left-0.5 -z-10 rounded-sm bg-zinc-900 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+        className={cn(
+          'absolute inset-y-0.5 left-0.5 -z-10 rounded-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]',
+          tone === 'dark' ? 'bg-white' : 'bg-zinc-900',
+        )}
         style={{ width: `calc((100% - 4px) / ${items.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {items.map((item) => {
@@ -61,7 +67,13 @@ export function RubberSegment({
             }}
             className={cn(
               'min-h-9 rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-150 sm:min-h-7',
-              active ? 'text-white' : 'text-muted hover:text-ink',
+              tone === 'dark'
+                ? active
+                  ? 'text-zinc-950'
+                  : 'text-white/60 hover:text-white'
+                : active
+                  ? 'text-white'
+                  : 'text-muted hover:text-ink',
             )}
           >
             {item.label}

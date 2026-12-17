@@ -139,30 +139,36 @@
 }
 
 /*
-  Landing page (app/welcome): blocks fade up as they scroll into view, with a CSS scroll-driven
-  animation, so no JavaScript. Browsers without scroll timelines, and reduced motion, show them
-  at once. In-page links scroll smoothly.
+  Landing page (app/welcome): dark, with React Bits effects in components/landing/fx.tsx.
+  .landing-veil-still is the still version of the Dark Veil background (phones, reduced motion,
+  Save-Data, and the moment before the WebGL canvas fades in).
 */
+.landing-veil-still {
+  background:
+    radial-gradient(55% 45% at 72% 18%, rgba(42, 156, 161, 0.45), transparent 70%),
+    radial-gradient(45% 40% at 22% 8%, rgba(15, 85, 91, 0.6), transparent 70%),
+    radial-gradient(70% 50% at 50% 60%, rgba(10, 55, 59, 0.55), transparent 75%), #060809;
+}
+.landing-card {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015)), #0a0e0f;
+}
+.landing-hold-fill {
+  width: 0;
+  animation: landing-hold 2.4s ease-in-out infinite;
+}
+@keyframes landing-hold {
+  0%,
+  15% {
+    width: 0;
+  }
+  60%,
+  100% {
+    width: 100%;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   html:has(.landing) {
     scroll-behavior: smooth;
-  }
-  @supports (animation-timeline: view()) {
-    .landing .reveal {
-      animation: landing-reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
-  }
-}
-
-@keyframes landing-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }

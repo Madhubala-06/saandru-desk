@@ -97,7 +97,7 @@ export function QueuePreview({ lang }: { lang: Lang }) {
   return (
     <div
       aria-hidden
-      className="overflow-hidden rounded-lg border border-line bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04),0_12px_32px_-16px_rgba(24,24,27,0.18)] select-none"
+      className="overflow-hidden rounded-lg border border-line bg-white text-left text-ink shadow-[0_1px_2px_rgba(24,24,27,0.04),0_12px_32px_-16px_rgba(24,24,27,0.18)] select-none"
     >
       <div className="flex">
         {/* Sidebar, as in the app (wide screens only) */}
