@@ -13,9 +13,18 @@ export function tokens(text: string): string[] {
   return text.match(/\s+|[\p{L}\p{N}\p{M}]+(?:['’][\p{L}\p{N}\p{M}]+)*|[^\s]/gu) ?? []
 }
 
+// Browsers send textarea and hidden-field text with CRLF line breaks; text built on the server
+// uses LF. Compare and diff on LF only, so a line break is never counted as an edit.
+export const normalizeNewlines = (text: string) => text.replace(/\r\n?/g, '\n')
+
+// True when the officer kept the text as it was (ignoring line-break style and outer spaces).
+export function sameText(a: string, b: string): boolean {
+  return normalizeNewlines(a).trim() === normalizeNewlines(b).trim()
+}
+
 export function wordDiff(original: string, revised: string): DiffPart[] {
-  const a = tokens(original)
-  const b = tokens(revised)
+  const a = tokens(normalizeNewlines(original))
+  const b = tokens(normalizeNewlines(revised))
   const parts: DiffPart[] = []
   // Merge neighbours of the same kind; a lone space between two changes joins them into one.
   const push = (before: string, after: string) => {

@@ -9,17 +9,19 @@ import { prisma } from '@/lib/db'
 import { formatReview } from '@/lib/ai/assist'
 import { METRICS_TAG } from '@/lib/queries'
 import { DOC_CODES } from '@/lib/documents'
+import { normalizeNewlines } from '@/lib/word-diff'
 import { dueDateFrom } from '@/lib/sla'
 import { ACTIONS, checkTransition } from '@/lib/workflow'
 
 export type ActionState = { error?: string }
 
+// Line breaks arrive as CRLF from the browser; store LF like server-built text.
 const optionalText = z
   .string()
   .trim()
   .max(4000)
   .optional()
-  .transform((v) => (v ? v : undefined))
+  .transform((v) => (v ? normalizeNewlines(v) : undefined))
 
 const optionalAmount = z
   .string()

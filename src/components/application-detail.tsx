@@ -12,6 +12,7 @@ import {
   STATUS_LABELS,
 } from '@/lib/labels'
 import type { ApplicationDetail, HistoryEvent } from '@/lib/queries'
+import { sameText } from '@/lib/word-diff'
 import { cn } from '@/lib/utils'
 import { STEPS, stepNumber, type Status } from '@/lib/workflow'
 import { IncomeDiffNote } from './income-diff-note'
@@ -285,7 +286,7 @@ export function HistorySection({ events, lang }: { events: HistoryEvent[]; lang:
         {[...events].reverse().map((e, i, arr) => {
           const label = ACTION_LABELS[e.action as keyof typeof ACTION_LABELS] ?? { ta: e.action, en: e.action }
           const role = ACTOR_ROLE_LABELS[e.actorRole] ?? { ta: e.actorRole, en: e.actorRole }
-          const edited = e.aiSuggestion && e.finalText ? e.aiSuggestion.trim() !== e.finalText.trim() : null
+          const edited = e.aiSuggestion && e.finalText ? !sameText(e.aiSuggestion, e.finalText) : null
           const dot =
             e.action === 'APPROVE'
               ? 'bg-green-600'

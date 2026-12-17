@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { checkDocuments, checkNames } from './documents'
 import { daysBetween, daysLeft, urgencyOf } from './sla'
+import { sameText } from './word-diff'
 import type { Role, Status } from './workflow'
 
 // Statuses that sit in each role's queue.
@@ -184,7 +185,7 @@ export async function getInsights() {
   ])
   const days = closed.map((c) => daysBetween(c.submittedAt, c.decidedAt!))
   const onTime = closed.filter((c) => c.decidedAt! <= c.dueAt).length
-  const accepted = aiEvents.filter((e) => e.aiSuggestion!.trim() === e.finalText!.trim()).length
+  const accepted = aiEvents.filter((e) => sameText(e.aiSuggestion!, e.finalText!)).length
   return {
     decided: closed.length,
     avgDays: days.length ? Math.round((days.reduce((a, b) => a + b, 0) / days.length) * 10) / 10 : null,
