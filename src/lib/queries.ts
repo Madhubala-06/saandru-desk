@@ -146,3 +146,21 @@ export async function getInsights() {
     open,
   }
 }
+
+// Number shown next to "My queue" in the navigation: every file sitting in the role's queue.
+export async function getQueueCount(role: Role) {
+  return prisma.application.count({ where: { status: { in: queueStatuses(role) } } })
+}
+
+// Lightweight list for the command palette (Ctrl/Cmd+K). Scoped on the server: the Tahsildar can
+// search every file in the taluk, other roles only the files in their own queue.
+export async function getPaletteItems(role: Role) {
+  return prisma.application.findMany({
+    where: role === 'TAHSILDAR' ? {} : { status: { in: queueStatuses(role) } },
+    select: { id: true, refNo: true, applicantNameTa: true, applicantName: true, villageEn: true, status: true },
+    orderBy: { dueAt: 'asc' },
+    take: 500,
+  })
+}
+
+export type PaletteItem = Awaited<ReturnType<typeof getPaletteItems>>[number]
