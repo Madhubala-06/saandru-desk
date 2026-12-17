@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { cacheLife, cacheTag } from 'next/cache'
+import { connection } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { checkDocuments, checkNames } from './documents'
@@ -60,6 +61,7 @@ export type QueueItem = ReturnType<typeof enrich>
 // One query for the files plus, for roles other than the clerk, the per-status counts (shared
 // with the navigation). Both run at the same time. Urgency counts are derived from the rows, not extra queries.
 export async function getQueue(role: Role) {
+  await connection()
   const now = new Date()
   const [rows, returnedOthers] = await Promise.all([
     prisma.application.findMany({
@@ -87,6 +89,7 @@ export async function getQueue(role: Role) {
 export type ListFilters = { status?: string; urgency?: string; q?: string; village?: string }
 
 export async function getAllApplications(filters: ListFilters) {
+  await connection()
   const now = new Date()
   const where: Prisma.ApplicationWhereInput = {}
   if (filters.status && filters.status !== 'ALL') where.status = filters.status as Status
@@ -117,28 +120,42 @@ export async function getAllApplications(filters: ListFilters) {
 
 // The file itself, without its history, so the main part of the page does not wait for the
 // event log. cache(): the page and anything else in the same request share one query.
-export const getApplication = cache(async (id: string) => prisma.application.findUnique({ where: { id } }))
+export const getApplication = cache(async (id: string) => {
+  await connection()
+  return prisma.application.findUnique({ where: { id } })
+})
 
 export type ApplicationDetail = NonNullable<Awaited<ReturnType<typeof getApplication>>>
 
 // The event log for one file, oldest first, with the officer's names. Streamed separately.
+// Events and officer names are two independent queries run together (an `include` would run
+// them one after the other); a taluk office has only a few dozen officers.
 export async function getHistory(applicationId: string) {
-  return prisma.event.findMany({
-    where: { applicationId },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      id: true,
-      action: true,
-      actorRole: true,
-      fromStatus: true,
-      toStatus: true,
-      note: true,
-      aiSuggestion: true,
-      aiSource: true,
-      finalText: true,
-      createdAt: true,
-      actor: { select: { name: true, nameEn: true } },
-    },
+  await connection()
+  const [events, officers] = await Promise.all([
+    prisma.event.findMany({
+      where: { applicationId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        action: true,
+        actorId: true,
+        actorRole: true,
+        fromStatus: true,
+        toStatus: true,
+        note: true,
+        aiSuggestion: true,
+        aiSource: true,
+        finalText: true,
+        createdAt: true,
+      },
+    }),
+    prisma.user.findMany({ select: { id: true, name: true, nameEn: true } }),
+  ])
+  const byId = new Map(officers.map((o) => [o.id, o]))
+  return events.map(({ actorId, ...e }) => {
+    const actor = actorId ? byId.get(actorId) : undefined
+    return { ...e, actor: actor ? { name: actor.name, nameEn: actor.nameEn } : null }
   })
 }
 
@@ -182,6 +199,7 @@ export async function getInsights() {
 // Files per status in one grouped query, shared by everything in the same request (cache()):
 // the navigation count and the "Returned" tab both read from it.
 export const getStatusCounts = cache(async (): Promise<Partial<Record<Status, number>>> => {
+  await connection()
   const rows = await prisma.application.groupBy({ by: ['status'], _count: { _all: true } })
   return Object.fromEntries(rows.map((r) => [r.status, r._count._all]))
 })

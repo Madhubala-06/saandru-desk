@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
+import { connection } from 'next/server'
 import { prisma } from './db'
 import { readSession, type SessionData } from './session'
 import type { Role } from './workflow'
@@ -15,6 +16,7 @@ const verifiedSession = cache(readSession)
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await verifiedSession()
   if (!session) return null
+  await connection()
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     select: { id: true, name: true, nameEn: true, email: true, role: true },
