@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { STEPS, stepNumber, type Status } from '@/lib/workflow'
 import { IncomeDiffNote } from './income-diff-note'
 import { RewriteDiff } from './react-bits/rewrite-diff'
+import { StatusMark } from './react-bits/status-mark'
 import { Section } from './ui'
 import { Badge } from './ui/badge'
 
@@ -37,18 +38,7 @@ export function Stepper({ status, lang }: { status: Status; lang: Lang }) {
               aria-current={active ? 'step' : undefined}
               className={cn('flex items-center gap-2', i < STEPS.length - 1 && 'flex-1')}
             >
-              <span
-                className={cn(
-                  'flex size-4 shrink-0 items-center justify-center rounded-full',
-                  done && 'bg-zinc-800 text-white',
-                  active && 'border-[1.5px] border-brand-700 bg-white',
-                  !done && !active && 'border border-zinc-300 bg-white',
-                )}
-                aria-hidden
-              >
-                {done && <Check size={10} strokeWidth={3} />}
-                {active && <span className="size-1.5 rounded-full bg-brand-700" />}
-              </span>
+              <StatusMark state={done ? 'done' : active ? 'current' : 'idle'} />
               <span
                 className={cn(
                   'hidden text-[13px] whitespace-nowrap sm:inline',
