@@ -3,7 +3,10 @@ import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, Clock, Inbox, Undo2 } from 'lucide-react'
 import clsx from 'clsx'
 import { ApplicationList } from '@/components/application-list'
-import { Alert, Bi, Card, Skeleton } from '@/components/ui'
+import { DoneToast } from '@/components/done-toast'
+import { StatCount } from '@/components/stat-count'
+import { QueueSkeleton } from '@/components/skeletons'
+import { Alert, Bi, Card } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
 import { ACTION_LABELS, ROLE_LABELS, STATUS_LABELS } from '@/lib/labels'
 import { getQueue } from '@/lib/queries'
@@ -11,7 +14,7 @@ import { STEPS, type Action } from '@/lib/workflow'
 
 export default function DashboardPage({ searchParams }: PageProps<'/'>) {
   return (
-    <Suspense fallback={<DashboardSkeleton />}>
+    <Suspense fallback={<QueueSkeleton />}>
       <Dashboard searchParams={searchParams} />
     </Suspense>
   )
@@ -27,21 +30,31 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/'>['searc
   return (
     <div className="flex flex-col gap-6">
       {done && (
-        <Alert tone="green" icon={<CheckCircle2 size={18} aria-hidden />}>
-          <span className="font-semibold" lang="ta">
-            {ACTION_LABELS[done].ta}
-          </span>{' '}
-          · {ACTION_LABELS[done].en} · <span className="font-mono">{String(sp.ref ?? '')}</span>
-          {typeof sp.id === 'string' && (
-            <>
-              {' '}
-              ·{' '}
-              <Link href={`/applications/${sp.id}`} className="font-semibold underline">
-                வரலாற்றைப் பார்க்க (view history)
-              </Link>
-            </>
-          )}
-        </Alert>
+        <>
+          <DoneToast
+            ta={ACTION_LABELS[done].ta}
+            en={ACTION_LABELS[done].en}
+            refNo={String(sp.ref ?? '')}
+            id={typeof sp.id === 'string' ? sp.id : undefined}
+          />
+          <noscript>
+            <Alert tone="green" icon={<CheckCircle2 size={18} aria-hidden />}>
+              <span className="font-semibold" lang="ta">
+                {ACTION_LABELS[done].ta}
+              </span>{' '}
+              · {ACTION_LABELS[done].en} · <span className="font-mono">{String(sp.ref ?? '')}</span>
+              {typeof sp.id === 'string' && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <Link href={`/applications/${sp.id}`} className="font-semibold underline">
+                    வரலாற்றைப் பார்க்க (view history)
+                  </Link>
+                </>
+              )}
+            </Alert>
+          </noscript>
+        </>
       )}
 
       <div>
@@ -134,10 +147,14 @@ function Stat({
         >
           {icon}
         </span>
-        <div className="text-2xl leading-none font-bold sm:hidden">{value}</div>
+        <div className="text-2xl leading-none font-bold sm:hidden">
+          <StatCount value={value} />
+        </div>
       </div>
       <div className="min-w-0">
-        <div className="hidden text-2xl leading-none font-bold sm:block">{value}</div>
+        <div className="hidden text-2xl leading-none font-bold sm:block">
+          <StatCount value={value} />
+        </div>
         <div className="text-sm leading-tight font-medium sm:mt-1" lang="ta">
           {ta}
         </div>
@@ -156,22 +173,5 @@ function EmptyState({ ta, en }: { ta: string; en: string }) {
       </p>
       <p className="text-sm text-muted">{en}</p>
     </Card>
-  )
-}
-
-function DashboardSkeleton() {
-  return (
-    <div className="flex flex-col gap-6" aria-busy="true">
-      <span className="sr-only">ஏற்றுகிறது (loading)</span>
-      <Skeleton className="h-14 w-72" />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-20" />
-        ))}
-      </div>
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} className="h-20" />
-      ))}
-    </div>
   )
 }
