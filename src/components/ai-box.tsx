@@ -5,6 +5,7 @@ import { CircleAlert, CornerDownLeft } from 'lucide-react'
 import type { AiResponse } from '@/app/actions/ai'
 import type { AiResult } from '@/lib/ai/assist'
 import { useT } from './lang-provider'
+import { formatElapsed, LatticeLoader } from './react-bits/lattice-loader'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 
@@ -26,7 +27,8 @@ export function AiBox<T>({
   disabled?: boolean
   disabledHint?: string
 }) {
-  const { t } = useT()
+  const { t, lang } = useT()
+  const [elapsed, setElapsed] = useState<number | null>(null)
   const [result, setResult] = useState<AiResult<T> | null>(null)
   const [applied, setApplied] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,9 +37,11 @@ export function AiBox<T>({
   function ask() {
     setError(null)
     setApplied(false)
+    const started = performance.now()
     startTransition(async () => {
       try {
         const res = await request()
+        setElapsed(performance.now() - started)
         if (res.ok) setResult(res.result as AiResult<T>)
         else setError(res.error)
       } catch {
@@ -76,15 +80,16 @@ export function AiBox<T>({
         <Button type="button" variant="secondary" size="sm" onClick={ask} disabled={pending || disabled}>
           {pending ? t('ai.generating') : buttonLabel}
         </Button>
-        <span className="text-xs text-muted">{disabled && disabledHint ? disabledHint : t('ai.disclaimer')}</span>
+        <span className="text-xs text-muted">
+          {disabled && disabledHint ? disabledHint : t('ai.disclaimer')}
+          {lang === 'en' && !(disabled && disabledHint) && <> {t('ai.tamilNote')}</>}
+        </span>
       </div>
 
       <div aria-live="polite">
         {pending && (
-          <div className="space-y-2 border-l-2 border-zinc-300 bg-surface px-3 py-3" aria-busy="true">
-            <div className="h-2.5 w-3/4 animate-pulse rounded-sm bg-zinc-200" />
-            <div className="h-2.5 w-2/3 animate-pulse rounded-sm bg-zinc-200" />
-            <div className="h-2.5 w-1/2 animate-pulse rounded-sm bg-zinc-200" />
+          <div className="border-l-2 border-zinc-300 bg-surface px-3 py-2.5" aria-busy="true">
+            <LatticeLoader label={t('ai.working')} />
           </div>
         )}
         {error && !pending && (
@@ -99,10 +104,14 @@ export function AiBox<T>({
         )}
         {result && !pending && (
           <div className="border-l-2 border-zinc-300 bg-surface" data-testid="ai-suggestion">
-            <div className="flex items-center gap-2 px-3 pt-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 pt-2.5 text-xs">
               <span className="font-medium text-ink">{t('ai.suggestion')}</span>
               <Badge>{result.source === 'gemini' ? 'gemini' : 'rules'}</Badge>
+              {elapsed !== null && (
+                <span className="font-mono text-zinc-500 tabular-nums">{formatElapsed(elapsed)}</span>
+              )}
               {fallback && <span className="text-muted">{fallback}</span>}
+              {lang === 'en' && <span className="text-muted">· {t('data.inTamil')}</span>}
             </div>
             <p className="px-3 pt-1.5 pb-2.5 text-sm whitespace-pre-wrap text-zinc-800" lang="ta">
               {result.text}
