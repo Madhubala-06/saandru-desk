@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ApplicationList } from '@/components/application-list'
 import { DoneToast } from '@/components/done-toast'
 import { QueueSkeleton } from '@/components/skeletons'
-import { requireUser } from '@/lib/auth'
+import { withUserRole } from '@/lib/auth'
 import { translator, type MessageKey } from '@/lib/i18n'
 import { ACTION_LABELS, STATUS_LABELS } from '@/lib/labels'
 import { getLang } from '@/lib/lang'
@@ -37,9 +37,12 @@ function filterView(view: View, active: QueueItem[], returned: QueueItem[]) {
 }
 
 async function Dashboard({ searchParams }: { searchParams: PageProps<'/'>['searchParams'] }) {
-  const [user, lang, sp] = await Promise.all([requireUser(), getLang(), searchParams])
+  const [[user, { active, returned, counts: c }], lang, sp] = await Promise.all([
+    withUserRole(getQueue),
+    getLang(),
+    searchParams,
+  ])
   const { t } = translator(lang)
-  const { active, returned } = await getQueue(user.role)
   const step = STEPS.find((s) => s.role === user.role)!
   const done = typeof sp.done === 'string' && sp.done in ACTION_LABELS ? (sp.done as Action) : null
   // Returned files wait in the clerk's queue only; other roles do not get that view.
@@ -48,8 +51,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<'/'>['searc
   const view: View = views.includes(requested) ? requested : 'all'
   const counts: Record<View, number> = {
     all: active.length + returned.length,
-    overdue: active.filter((i) => i.urgency === 'overdue').length,
-    soon: active.filter((i) => i.urgency === 'soon').length,
+    overdue: c.overdue,
+    soon: c.soon,
     returned: returned.length,
   }
   const items = filterView(view, active, returned)

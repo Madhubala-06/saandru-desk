@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { FileWarning, UserX } from 'lucide-react'
+import { personName, villageName } from '@/lib/data-en'
 import { formatRupees } from '@/lib/format'
 import { translator, type Lang } from '@/lib/i18n'
 import { INCOME_TYPE_LABELS } from '@/lib/labels'
@@ -57,16 +58,11 @@ export function ApplicationList({
                 {/* Phones: two lines */}
                 <div className="flex flex-col gap-0.5 md:hidden">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate">
-                      <span className="font-medium" lang="ta">
-                        {a.applicantNameTa}
-                      </span>{' '}
-                      <span className="text-[13px] text-muted">{a.applicantName}</span>
-                    </span>
+                    <Name item={a} lang={lang} />
                     <MobileSla item={a} lang={lang} />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
-                    <span lang="ta">{a.village}</span>
+                    <span lang={lang}>{villageName(a, lang)}</span>
                     <span>· {INCOME_TYPE_LABELS[a.incomeType][lang]}</span>
                     <span className="whitespace-nowrap tabular-nums">· {formatRupees(a.declaredIncome)}</span>
                     {showStatus && <StatusDot status={a.status} lang={lang} className="ml-1" />}
@@ -75,14 +71,9 @@ export function ApplicationList({
                 </div>
                 {/* Desktop: columns */}
                 <div className={cn('hidden items-center gap-4 text-sm md:grid', cols)}>
-                  <span className="min-w-0 truncate">
-                    <span className="font-medium" lang="ta">
-                      {a.applicantNameTa}
-                    </span>{' '}
-                    <span className="text-[13px] text-muted">{a.applicantName}</span>
-                  </span>
-                  <span className="min-w-0 truncate" lang="ta">
-                    {a.village}
+                  <Name item={a} lang={lang} />
+                  <span className="min-w-0 truncate" lang={lang}>
+                    {villageName(a, lang)}
                   </span>
                   <span className="min-w-0 truncate text-muted">{INCOME_TYPE_LABELS[a.incomeType][lang]}</span>
                   <span className="text-right tabular-nums">{formatRupees(a.declaredIncome)}</span>
@@ -96,6 +87,23 @@ export function ApplicationList({
         })}
       </ul>
     </ListKeyNav>
+  )
+}
+
+// Applicant name in the chosen language first, the other spelling muted after it.
+function Name({ item, lang }: { item: QueueItem; lang: Lang }) {
+  const n = personName(item.applicantNameTa, item.applicantName, lang)
+  return (
+    <span className="min-w-0 truncate">
+      <span className="font-medium" lang={n.primaryLang}>
+        {n.primary}
+      </span>{' '}
+      {n.secondary && (
+        <span className="text-[13px] text-muted" lang={n.primaryLang === 'ta' ? 'en' : 'ta'}>
+          {n.secondary}
+        </span>
+      )}
+    </span>
   )
 }
 

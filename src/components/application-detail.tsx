@@ -1,4 +1,5 @@
 import { Check, ChevronRight, UserCheck, UserX, X } from 'lucide-react'
+import { personName, placeName, purposeText, villageName } from '@/lib/data-en'
 import { checkDocuments, checkNames, type NameMatch } from '@/lib/documents'
 import { formatDateIST, formatDateTimeIST, formatRupees } from '@/lib/format'
 import { incomeDifference } from '@/lib/income'
@@ -10,10 +11,11 @@ import {
   RECOMMENDATION_LABELS,
   STATUS_LABELS,
 } from '@/lib/labels'
-import type { ApplicationWithEvents } from '@/lib/queries'
+import type { ApplicationDetail, HistoryEvent } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import { STEPS, stepNumber, type Status } from '@/lib/workflow'
 import { IncomeDiffNote } from './income-diff-note'
+import { RewriteDiff } from './react-bits/rewrite-diff'
 import { Section } from './ui'
 import { Badge } from './ui/badge'
 
@@ -75,8 +77,9 @@ export function Stepper({ status, lang }: { status: Status; lang: Lang }) {
   )
 }
 
-export function DetailsSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
+export function DetailsSection({ app, lang }: { app: ApplicationDetail; lang: Lang }) {
   const { t } = translator(lang)
+  const parent = personName(app.parentName, app.parentNameEn, lang)
   const rows: [string, React.ReactNode][] = [
     [
       t('f.ref'),
@@ -86,26 +89,35 @@ export function DetailsSection({ app, lang }: { app: ApplicationWithEvents; lang
     ],
     [
       t('f.parent'),
-      <span key="parent" lang="ta">
-        {app.parentName}
+      <span key="parent" lang={parent.primaryLang}>
+        {parent.primary}
+        {lang === 'en' && parent.secondary && (
+          <span className="ml-2 text-muted" lang="ta">
+            {parent.secondary}
+          </span>
+        )}
       </span>,
     ],
     [
       t('f.village'),
-      <span key="village">
-        <span lang="ta">{app.village}</span> <span className="text-muted">{app.villageEn}</span>
-      </span>,
+      lang === 'en' ? (
+        <span key="village">{villageName(app, lang)}</span>
+      ) : (
+        <span key="village">
+          <span lang="ta">{app.village}</span> <span className="text-muted">{app.villageEn}</span>
+        </span>
+      ),
     ],
     [
       t('f.taluk'),
-      <span key="taluk" lang="ta">
-        {app.taluk}
+      <span key="taluk" lang={lang}>
+        {placeName(app.taluk, lang)}, {placeName(app.district, lang)}
       </span>,
     ],
     [
       t('f.purpose'),
-      <span key="purpose" lang="ta">
-        {app.purpose}
+      <span key="purpose" lang={lang}>
+        {purposeText(app, lang)}
       </span>,
     ],
     [t('f.incomeType'), INCOME_TYPE_LABELS[app.incomeType][lang]],
@@ -144,7 +156,7 @@ const NAME_TONE: Record<NameMatch, string> = {
   mismatch: 'text-red-700',
 }
 
-export function DocumentsSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
+export function DocumentsSection({ app, lang }: { app: ApplicationDetail; lang: Lang }) {
   const { t } = translator(lang)
   const docs = checkDocuments(app.incomeType, app.documents)
   const names = checkNames(app)
@@ -199,7 +211,7 @@ export function DocumentsSection({ app, lang }: { app: ApplicationWithEvents; la
   )
 }
 
-export function VerificationSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
+export function VerificationSection({ app, lang }: { app: ApplicationDetail; lang: Lang }) {
   if (!app.fieldNotes && !app.riRecommendation && !app.decisionLetter) return null
   const { t } = translator(lang)
   const diff = incomeDifference(app.declaredIncome, app.observedIncome)
@@ -270,7 +282,12 @@ export function VerificationSection({ app, lang }: { app: ApplicationWithEvents;
   )
 }
 
-export function HistorySection({ events, lang }: { events: ApplicationWithEvents['events']; lang: Lang }) {
+// Streams in after the rest of the page (see HistorySkeleton): the event log is the slowest part.
+export async function History({ events, lang }: { events: Promise<HistoryEvent[]>; lang: Lang }) {
+  return <HistorySection events={await events} lang={lang} />
+}
+
+export function HistorySection({ events, lang }: { events: HistoryEvent[]; lang: Lang }) {
   const { t } = translator(lang)
   return (
     <Section title={t('sec.history')} id="sec-history" className="border-t-0 pt-0 lg:border-t lg:pt-5">
@@ -287,6 +304,7 @@ export function HistorySection({ events, lang }: { events: ApplicationWithEvents
                 : e.action === 'RETURN'
                   ? 'bg-amber-500'
                   : 'bg-zinc-400'
+          const actor = e.actor ? personName(e.actor.name, e.actor.nameEn, lang) : null
           return (
             <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
               {i < arr.length - 1 && <span className="absolute top-3 bottom-0 left-[3.5px] w-px bg-line" aria-hidden />}
@@ -297,9 +315,9 @@ export function HistorySection({ events, lang }: { events: ApplicationWithEvents
               <div className="min-w-0 flex-1 text-sm">
                 <div className="font-medium">{label[lang]}</div>
                 <div className="text-xs text-muted">
-                  {e.actor && (
+                  {actor && (
                     <>
-                      <span lang="ta">{e.actor.name}</span> ·{' '}
+                      <span lang={actor.primaryLang}>{actor.primary}</span> ·{' '}
                     </>
                   )}
                   {role[lang]} · <time dateTime={e.createdAt.toISOString()}>{formatDateTimeIST(e.createdAt)}</time>
@@ -323,20 +341,41 @@ export function HistorySection({ events, lang }: { events: ApplicationWithEvents
                       <Badge>{e.aiSource ?? 'rules'}</Badge>
                       {edited ? t('hist.edited') : t('hist.asIs')}
                     </summary>
-                    <div className="mt-1 grid gap-3 border-l border-line pl-3 sm:grid-cols-2">
-                      <div>
-                        <p className="mb-0.5 text-xs font-medium text-muted">{t('hist.suggestion')}</p>
-                        <p className="whitespace-pre-wrap" lang="ta">
-                          {e.aiSuggestion}
-                        </p>
-                      </div>
-                      {e.finalText && (
-                        <div>
-                          <p className="mb-0.5 text-xs font-medium text-muted">{t('hist.final')}</p>
-                          <p className="whitespace-pre-wrap" lang="ta">
-                            {e.finalText}
+                    <div className="mt-1 border-l border-line pl-3">
+                      {edited && e.finalText ? (
+                        <>
+                          <p className="mb-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                            <span className="font-medium text-ink">{t('hist.diffTitle')}</span>
+                            <span aria-hidden>·</span>
+                            <span>
+                              <span className="text-red-800 line-through decoration-red-400/70">
+                                {t('hist.diffRemoved')}
+                              </span>{' '}
+                              <span className="text-green-900">{t('hist.diffAdded')}</span>
+                            </span>
+                            {lang === 'en' && (
+                              <>
+                                <span aria-hidden>·</span>
+                                <span>{t('data.inTamil')}</span>
+                              </>
+                            )}
                           </p>
-                        </div>
+                          <RewriteDiff
+                            original={e.aiSuggestion}
+                            revised={e.finalText}
+                            labels={{ removed: t('hist.diffRemoved'), added: t('hist.diffAdded') }}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <p className="mb-0.5 text-xs font-medium text-muted">
+                            {t('hist.suggestion')}
+                            {lang === 'en' && <span className="font-normal"> · {t('data.inTamil')}</span>}
+                          </p>
+                          <p className="whitespace-pre-wrap" lang="ta">
+                            {e.aiSuggestion}
+                          </p>
+                        </>
                       )}
                     </div>
                   </details>

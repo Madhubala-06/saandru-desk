@@ -6,21 +6,22 @@ import { ActionPanel } from '@/components/action-panel'
 import {
   DetailsSection,
   DocumentsSection,
-  HistorySection,
+  History,
   Stepper,
   VerificationSection,
 } from '@/components/application-detail'
-import { DetailSkeleton } from '@/components/skeletons'
+import { DetailSkeleton, HistorySkeleton } from '@/components/skeletons'
 import { SlaMeter, StatusDot } from '@/components/status'
 import { Note } from '@/components/ui'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { requireUser } from '@/lib/auth'
+import { personName, villageName } from '@/lib/data-en'
 import { checkDocuments, checkNames } from '@/lib/documents'
 import { formatDateIST } from '@/lib/format'
 import { translator, type MessageKey } from '@/lib/i18n'
 import { ROLE_LABELS } from '@/lib/labels'
 import { getLang } from '@/lib/lang'
-import { getApplication } from '@/lib/queries'
+import { getApplication, getHistory } from '@/lib/queries'
 import { daysLeft, urgencyOf } from '@/lib/sla'
 import { isClosed, ownerOf } from '@/lib/workflow'
 
@@ -35,15 +36,20 @@ export default function ApplicationPage({ params }: PageProps<'/applications/[id
 const TABS = ['action', 'details', 'documents', 'history'] as const
 
 async function ApplicationDetail({ params }: { params: PageProps<'/applications/[id]'>['params'] }) {
-  const [user, lang, { id }] = await Promise.all([requireUser(), getLang(), params])
-  const { t } = translator(lang)
-  const app = await getApplication(id)
+  const { id } = await params
+  // Every role may view every file, so the file and its history are fetched at the same time as
+  // the user lookup. The history is awaited later, inside its own Suspense boundary.
+  const history = getHistory(id)
+  history.catch(() => {})
+  const [user, lang, app] = await Promise.all([requireUser(), getLang(), getApplication(id)])
   if (!app) notFound()
+  const { t } = translator(lang)
 
   const owner = ownerOf(app.status)
   const canAct = owner === user.role
   const docs = checkDocuments(app.incomeType, app.documents)
   const names = checkNames(app)
+  const name = personName(app.applicantNameTa, app.applicantName, lang)
 
   const side = canAct ? (
     <ActionPanel
@@ -88,15 +94,22 @@ async function ApplicationDetail({ params }: { params: PageProps<'/applications/
         </nav>
         <header className="flex flex-col gap-1.5">
           <h1 className="flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
-            <span lang="ta">{app.applicantNameTa}</span>
-            <span className="font-sans text-base font-normal text-muted">{app.applicantName}</span>
+            <span lang={name.primaryLang}>{name.primary}</span>
+            {name.secondary && (
+              <span
+                className="font-sans text-base font-normal text-muted"
+                lang={name.primaryLang === 'ta' ? 'en' : 'ta'}
+              >
+                {name.secondary}
+              </span>
+            )}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
             <StatusDot status={app.status} lang={lang} className="text-ink" />
             {!isClosed(app.status) && (
               <SlaMeter urgency={urgencyOf(app.status, app.dueAt)} days={daysLeft(app.dueAt)} lang={lang} focusable />
             )}
-            <span lang="ta">{app.village}</span>
+            <span lang={lang}>{villageName(app, lang)}</span>
           </div>
         </header>
         <Stepper status={app.status} lang={lang} />
@@ -132,7 +145,9 @@ async function ApplicationDetail({ params }: { params: PageProps<'/applications/
             <DocumentsSection app={app} lang={lang} />
           </TabsContent>
           <TabsContent value="history" forceMount tabIndex={-1} className={panelClass}>
-            <HistorySection events={app.events} lang={lang} />
+            <Suspense fallback={<HistorySkeleton />}>
+              <History events={history} lang={lang} />
+            </Suspense>
           </TabsContent>
         </div>
 

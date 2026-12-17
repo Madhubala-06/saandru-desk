@@ -38,14 +38,7 @@ export function AllApplicationsSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
       <Skeleton className="h-6 w-56" />
-      <div className="flex flex-wrap gap-8">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex flex-col gap-1.5">
-            <Skeleton className="h-6 w-10" />
-            <Skeleton className="h-3 w-20" />
-          </div>
-        ))}
-      </div>
+      <MetricsSkeleton />
       <Skeleton className="h-9 w-full max-w-3xl" />
       <ListSkeleton rows={8} />
     </div>
@@ -69,6 +62,36 @@ export function DetailSkeleton() {
         </div>
         <Skeleton className="hidden h-96 rounded-lg lg:block" />
       </div>
+    </div>
+  )
+}
+
+export function MetricsSkeleton() {
+  return (
+    <div className="flex flex-wrap gap-x-8 gap-y-3" aria-busy="true">
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="flex flex-col gap-1.5 py-0.5">
+          <Skeleton className="h-6 w-10" />
+          <Skeleton className="h-3 w-20" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function HistorySkeleton() {
+  return (
+    <div className="flex flex-col gap-5 border-t-0 pt-0 lg:border-t lg:border-line lg:pt-5" aria-busy="true">
+      <Skeleton className="h-4 w-24" />
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="flex gap-3">
+          <Skeleton className="mt-1 size-2 rounded-full" />
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56 max-w-full" />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
