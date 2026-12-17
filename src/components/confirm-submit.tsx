@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
+import { useT } from './lang-provider'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -38,13 +39,14 @@ export function ConfirmSubmit({
   resetKey: unknown
   disabled?: boolean
   variant: Variant
-  icon: ReactNode
+  icon?: ReactNode
   label: ReactNode
   title: ReactNode
   description: ReactNode
   confirmLabel: ReactNode
   children?: ReactNode
 }) {
+  const { t } = useT()
   const [openedWith, setOpenedWith] = useState<{ key: unknown } | null>(null)
   const open = openedWith !== null && openedWith.key === resetKey
   return (
@@ -55,20 +57,17 @@ export function ConfirmSubmit({
           {label}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent className="gap-5 sm:max-w-xl">
-        <AlertDialogHeader className="place-items-start text-left">
-          <AlertDialogTitle className="text-lg leading-snug">{title}</AlertDialogTitle>
+      <AlertDialogContent className="gap-4 sm:max-w-lg">
+        <AlertDialogHeader className="place-items-start gap-1 text-left">
+          <AlertDialogTitle className="text-base leading-snug">{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="text-sm text-muted">{description}</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {children && <div className="flex min-w-0 flex-col gap-4 text-sm">{children}</div>}
-        <AlertDialogFooter className="gap-2 sm:flex-wrap sm:gap-2">
+        {children && <div className="flex min-w-0 flex-col gap-3 text-sm">{children}</div>}
+        <AlertDialogFooter className="gap-2 border-t border-line pt-4 sm:gap-2">
           <AlertDialogCancel variant="secondary" className="w-full sm:w-auto">
-            <span className="flex flex-col items-center leading-tight">
-              <span lang="ta">திரும்பிச் செல்</span>
-              <span className="text-xs font-normal opacity-80">Go back</span>
-            </span>
+            {t('panel.goBack')}
           </AlertDialogCancel>
           <ConfirmButton formId={formId} action={action} variant={variant} icon={icon}>
             {confirmLabel}
@@ -89,9 +88,10 @@ function ConfirmButton({
   formId: string
   action: string
   variant: Variant
-  icon: ReactNode
+  icon?: ReactNode
   children: ReactNode
 }) {
+  const { t } = useT()
   // The dialog is a React child of the form, so useFormStatus still sees the submission.
   const { pending } = useFormStatus()
   return (
@@ -105,7 +105,7 @@ function ConfirmButton({
       className="w-full sm:w-auto"
     >
       {icon}
-      {pending ? 'சேமிக்கிறது… · Saving' : children}
+      {pending ? t('panel.saving') : children}
     </Button>
   )
 }

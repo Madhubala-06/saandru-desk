@@ -1,114 +1,132 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import { AlertCircle, Bot, Sparkles, Wand2 } from 'lucide-react'
+import { CircleAlert, CornerDownLeft } from 'lucide-react'
 import type { AiResponse } from '@/app/actions/ai'
 import type { AiResult } from '@/lib/ai/assist'
-import { buttonStyles } from './ui'
+import { useT } from './lang-provider'
+import { Badge } from './ui/badge'
+import { Button } from './ui/button'
 
-// Shows an AI suggestion that the officer can copy into the form and edit.
-// The suggestion never submits anything by itself.
+// AI help styled like a code-review suggestion: a quiet block with a thin left rule, the source
+// tag, the text, and three small actions. "Use" copies it into the field, "Edit" copies it and
+// puts the cursor in the field, "Dismiss" hides it. A suggestion never submits anything.
 export function AiBox<T>({
   buttonLabel,
-  buttonEn,
   request,
   onUse,
-  useLabel = 'இதைப் பயன்படுத்து',
+  fieldId,
   disabled,
   disabledHint,
 }: {
   buttonLabel: string
-  buttonEn: string
   request: () => Promise<AiResponse>
   onUse: (result: AiResult<T>) => void
-  useLabel?: string
+  fieldId: string
   disabled?: boolean
   disabledHint?: string
 }) {
+  const { t } = useT()
   const [result, setResult] = useState<AiResult<T> | null>(null)
+  const [applied, setApplied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   function ask() {
     setError(null)
+    setApplied(false)
     startTransition(async () => {
       try {
         const res = await request()
         if (res.ok) setResult(res.result as AiResult<T>)
         else setError(res.error)
       } catch {
-        setError('AI உதவி கிடைக்கவில்லை. மீண்டும் முயலவும் (could not get a suggestion)')
+        setError(t('ai.error'))
       }
     })
   }
 
+  function use(focus: boolean) {
+    if (!result) return
+    onUse(result)
+    setResult(null)
+    setApplied(true)
+    if (focus) {
+      // Wait for React to put the text into the field, then focus it with the cursor at the end.
+      requestAnimationFrame(() => {
+        const el = document.getElementById(fieldId) as HTMLTextAreaElement | HTMLInputElement | null
+        if (!el) return
+        el.focus()
+        const end = el.value.length
+        el.setSelectionRange?.(end, end)
+      })
+    }
+  }
+
+  const fallback =
+    result?.fallbackReason === 'no-key'
+      ? t('ai.off')
+      : result?.fallbackReason === 'ai-error'
+        ? t('ai.unavailable')
+        : null
+
   return (
-    <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2">
-          <Sparkles size={20} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
-          <div>
-            <p className="font-semibold" lang="ta">
-              AI பரிந்துரை
-            </p>
-            <p className="text-xs text-muted">Suggestion only. You review, edit and decide.</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={ask}
-          disabled={pending || disabled}
-          className={`${buttonStyles.secondary} sm:shrink-0`}
-        >
-          <Wand2 size={18} aria-hidden />
-          <span>
-            {pending ? 'உருவாக்குகிறது…' : buttonLabel}
-            <span className="sr-only"> ({buttonEn})</span>
-          </span>
-        </button>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button type="button" variant="secondary" size="sm" onClick={ask} disabled={pending || disabled}>
+          {pending ? t('ai.generating') : buttonLabel}
+        </Button>
+        <span className="text-xs text-muted">{disabled && disabledHint ? disabledHint : t('ai.disclaimer')}</span>
       </div>
-      {disabled && disabledHint && <p className="mt-2 text-xs text-muted">{disabledHint}</p>}
 
       <div aria-live="polite">
         {pending && (
-          <div className="mt-3 space-y-2" aria-busy="true">
-            <div className="h-3 w-3/4 animate-pulse rounded bg-brand-100" />
-            <div className="h-3 w-2/3 animate-pulse rounded bg-brand-100" />
-            <div className="h-3 w-1/2 animate-pulse rounded bg-brand-100" />
+          <div className="space-y-2 border-l-2 border-zinc-300 bg-surface px-3 py-3" aria-busy="true">
+            <div className="h-2.5 w-3/4 animate-pulse rounded-sm bg-zinc-200" />
+            <div className="h-2.5 w-2/3 animate-pulse rounded-sm bg-zinc-200" />
+            <div className="h-2.5 w-1/2 animate-pulse rounded-sm bg-zinc-200" />
           </div>
         )}
         {error && !pending && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-red-700" role="alert">
-            <AlertCircle size={16} aria-hidden /> {error}
+          <p className="flex items-center gap-2 text-sm text-red-700" role="alert">
+            <CircleAlert size={15} aria-hidden /> {error}
+          </p>
+        )}
+        {applied && !pending && !result && (
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <CornerDownLeft size={13} aria-hidden /> {t('ai.applied')}
           </p>
         )}
         {result && !pending && (
-          <div className="mt-3 rounded-lg border border-line bg-white p-3">
-            <SourceChip source={result.source} fallbackReason={result.fallbackReason} />
-            <p className="mt-2 text-sm whitespace-pre-wrap" lang="ta">
+          <div className="border-l-2 border-zinc-300 bg-surface" data-testid="ai-suggestion">
+            <div className="flex items-center gap-2 px-3 pt-2.5 text-xs">
+              <span className="font-medium text-ink">{t('ai.suggestion')}</span>
+              <Badge>{result.source === 'gemini' ? 'gemini' : 'rules'}</Badge>
+              {fallback && <span className="text-muted">{fallback}</span>}
+            </div>
+            <p className="px-3 pt-1.5 pb-2.5 text-sm whitespace-pre-wrap text-zinc-800" lang="ta">
               {result.text}
             </p>
-            <button type="button" className={`${buttonStyles.ghost} mt-2 -ml-2`} onClick={() => onUse(result)}>
-              {useLabel} <span className="text-xs font-normal text-muted">· use (you can still edit)</span>
-            </button>
+            <div className="flex gap-1 border-t border-line px-2 py-1.5">
+              <Button type="button" size="sm" variant="ghost" onClick={() => use(false)} className="font-medium">
+                {t('ai.use')}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => use(true)}>
+                {t('ai.edit')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setResult(null)}
+                className="ml-auto text-muted"
+              >
+                {t('ai.dismiss')}
+              </Button>
+            </div>
           </div>
         )}
       </div>
     </div>
-  )
-}
-
-export function SourceChip({ source, fallbackReason }: { source: string; fallbackReason?: string }) {
-  if (source === 'gemini')
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-800">
-        <Sparkles size={12} aria-hidden /> Gemini AI
-      </span>
-    )
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
-      <Bot size={12} aria-hidden /> விதி அடிப்படை · Rule-based
-      {fallbackReason === 'ai-error' ? ' (AI unavailable)' : fallbackReason === 'no-key' ? ' (AI off)' : ''}
-    </span>
   )
 }

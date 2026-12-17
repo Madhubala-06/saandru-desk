@@ -1,8 +1,8 @@
-import { Check, CircleDot, FileCheck2, FileX2, History, Landmark, UserCheck, UserRoundCheck, UserX } from 'lucide-react'
-import clsx from 'clsx'
+import { Check, ChevronRight, UserCheck, UserX, X } from 'lucide-react'
 import { checkDocuments, checkNames, type NameMatch } from '@/lib/documents'
 import { formatDateIST, formatDateTimeIST, formatRupees } from '@/lib/format'
 import { incomeDifference } from '@/lib/income'
+import { translator, type Lang } from '@/lib/i18n'
 import {
   ACTION_LABELS,
   ACTOR_ROLE_LABELS,
@@ -11,153 +11,247 @@ import {
   STATUS_LABELS,
 } from '@/lib/labels'
 import type { ApplicationWithEvents } from '@/lib/queries'
+import { cn } from '@/lib/utils'
 import { STEPS, stepNumber, type Status } from '@/lib/workflow'
-import { SourceChip } from './ai-box'
-import { IncomeDiffNote } from './action-panel'
-import { Badge, Bi, Card, CardHeader } from './ui'
+import { IncomeDiffNote } from './income-diff-note'
+import { Section } from './ui'
+import { Badge } from './ui/badge'
 
-export function Stepper({ status }: { status: Status }) {
+// Compact horizontal stepper: four dots on a line, labels from `sm` up.
+export function Stepper({ status, lang }: { status: Status; lang: Lang }) {
+  const { t } = translator(lang)
   const current = stepNumber(status)
   const closed = status === 'APPROVED' || status === 'REJECTED'
   const activeStep = STEPS.find((s) => s.step === current)
   return (
     <div>
-      <ol className="grid grid-cols-4 gap-1.5" aria-label="பணிப்படிகள் (workflow steps)">
-        {STEPS.map((s) => {
+      <ol className="flex items-center" aria-label={t('app.steps')}>
+        {STEPS.map((s, i) => {
           const done = closed || (current !== null && s.step < current)
           const active = current === s.step
           return (
-            <li key={s.step} aria-current={active ? 'step' : undefined} className="flex flex-col gap-1.5">
+            <li
+              key={s.step}
+              aria-current={active ? 'step' : undefined}
+              className={cn('flex items-center gap-2', i < STEPS.length - 1 && 'flex-1')}
+            >
               <span
-                className={clsx('h-1.5 rounded-full', done ? 'bg-brand-600' : active ? 'bg-brand-400' : 'bg-gray-200')}
-              />
-              <span className="hidden items-center gap-1 text-sm sm:flex">
-                {done ? (
-                  <Check size={14} className="shrink-0 text-brand-700" aria-hidden />
-                ) : (
-                  <CircleDot
-                    size={14}
-                    className={clsx('shrink-0', active ? 'text-brand-600' : 'text-gray-400')}
-                    aria-hidden
-                  />
+                className={cn(
+                  'flex size-4 shrink-0 items-center justify-center rounded-full',
+                  done && 'bg-zinc-800 text-white',
+                  active && 'border-[1.5px] border-brand-700 bg-white',
+                  !done && !active && 'border border-zinc-300 bg-white',
                 )}
-                <span className={clsx('leading-tight', active ? 'font-semibold text-ink' : 'text-muted')}>
-                  <span lang="ta">{STATUS_LABELS[s.status].ta}</span>
-                  <span className="hidden text-[11px] sm:block">
-                    {s.step}. {STATUS_LABELS[s.status].en}
-                  </span>
-                </span>
+                aria-hidden
+              >
+                {done && <Check size={10} strokeWidth={3} />}
+                {active && <span className="size-1.5 rounded-full bg-brand-700" />}
               </span>
+              <span
+                className={cn(
+                  'hidden text-[13px] whitespace-nowrap sm:inline',
+                  active ? 'font-medium text-ink' : 'text-muted',
+                )}
+              >
+                <span className="sr-only">{t('app.stepOf', { n: s.step })}: </span>
+                {STATUS_LABELS[s.status][lang]}
+              </span>
+              {i < STEPS.length - 1 && <span className="mx-1 h-px min-w-3 flex-1 bg-zinc-200" aria-hidden />}
             </li>
           )
         })}
       </ol>
-      <p className="mt-2 text-sm sm:hidden">
+      <p className="mt-2 text-[13px] sm:hidden">
         {activeStep ? (
           <>
-            <span className="font-semibold" lang="ta">
-              படி {activeStep.step}/4: {STATUS_LABELS[activeStep.status].ta}
-            </span>{' '}
-            <span className="text-xs text-muted">· {STATUS_LABELS[activeStep.status].en}</span>
+            <span className="text-muted">{t('app.stepOf', { n: activeStep.step })} · </span>
+            <span className="font-medium">{STATUS_LABELS[activeStep.status][lang]}</span>
           </>
         ) : (
-          <span lang="ta">{STATUS_LABELS[status].ta}</span>
+          STATUS_LABELS[status][lang]
         )}
       </p>
     </div>
   )
 }
 
-export function FactsCard({ app }: { app: ApplicationWithEvents }) {
-  const rows: [string, string, React.ReactNode][] = [
+export function DetailsSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
+  const { t } = translator(lang)
+  const rows: [string, React.ReactNode][] = [
     [
-      'விண்ணப்ப எண்',
-      'Ref no.',
-      <span key="r" className="font-mono text-sm">
+      t('f.ref'),
+      <span key="ref" className="font-mono text-[13px]">
         {app.refNo}
       </span>,
     ],
-    ['தந்தை / கணவர் பெயர்', 'Parent / spouse', app.parentName],
-    ['கிராமம்', 'Village', `${app.village}, ${app.taluk} வட்டம்`],
-    ['நோக்கம்', 'Purpose', app.purpose],
-    ['வருமான வகை', 'Income type', INCOME_TYPE_LABELS[app.incomeType].ta],
-    ['அறிவித்த ஆண்டு வருமானம்', 'Declared yearly income', formatRupees(app.declaredIncome)],
-    ['ஆதார் (கடைசி 4)', 'Aadhaar (last 4 only)', `XXXX XXXX ${app.aadhaarLast4}`],
-    ['விண்ணப்பித்த நாள்', 'Applied on', formatDateIST(app.submittedAt)],
-    ['கடைசி நாள்', 'Due by (15 days)', formatDateIST(app.dueAt)],
+    [
+      t('f.parent'),
+      <span key="parent" lang="ta">
+        {app.parentName}
+      </span>,
+    ],
+    [
+      t('f.village'),
+      <span key="village">
+        <span lang="ta">{app.village}</span> <span className="text-muted">{app.villageEn}</span>
+      </span>,
+    ],
+    [
+      t('f.taluk'),
+      <span key="taluk" lang="ta">
+        {app.taluk}
+      </span>,
+    ],
+    [
+      t('f.purpose'),
+      <span key="purpose" lang="ta">
+        {app.purpose}
+      </span>,
+    ],
+    [t('f.incomeType'), INCOME_TYPE_LABELS[app.incomeType][lang]],
+    [
+      t('f.declared'),
+      <span key="declared" className="tabular-nums">
+        {formatRupees(app.declaredIncome)}
+      </span>,
+    ],
+    [
+      t('f.aadhaar'),
+      <span key="aadhaar" className="font-mono text-[13px]">
+        XXXX XXXX {app.aadhaarLast4}
+      </span>,
+    ],
+    [t('f.applied'), formatDateIST(app.submittedAt)],
+    [t('f.due'), formatDateIST(app.dueAt)],
   ]
   return (
-    <Card>
-      <CardHeader title="விண்ணப்ப விவரம்" en="Application details" icon={<Landmark size={18} aria-hidden />} />
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5">
-        {rows.map(([ta, en, v]) => (
-          <div key={en} className="min-w-0">
-            <dt className="text-xs text-muted">
-              <span lang="ta">{ta}</span> · {en}
-            </dt>
-            <dd className="font-medium break-words" lang="ta">
-              {v}
-            </dd>
+    <Section title={t('sec.details')} id="sec-details" className="border-t-0 pt-0 lg:border-t lg:pt-5">
+      <dl className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-[minmax(9rem,15rem)_1fr]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="pt-1.5 text-muted sm:py-1.5">{label}</dt>
+            <dd className="pb-1.5 break-words sm:py-1.5">{value}</dd>
           </div>
         ))}
       </dl>
-    </Card>
+    </Section>
   )
 }
 
-export function VerificationCard({ app }: { app: ApplicationWithEvents }) {
+const NAME_TONE: Record<NameMatch, string> = {
+  match: 'text-green-700',
+  minor: 'text-amber-700',
+  mismatch: 'text-red-700',
+}
+
+export function DocumentsSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
+  const { t } = translator(lang)
+  const docs = checkDocuments(app.incomeType, app.documents)
+  const names = checkNames(app)
+  return (
+    <>
+      <Section
+        title={t('sec.documents')}
+        id="sec-docs"
+        className="border-t-0 pt-0 lg:border-t lg:pt-5"
+        meta={
+          docs.complete ? (
+            t('docs.complete')
+          ) : (
+            <span className="font-medium text-red-700">{t('docs.missing', { n: docs.missing.length })}</span>
+          )
+        }
+      >
+        <ul className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
+          {docs.items.map((d) => (
+            <li key={d.en} className="flex items-start gap-2 py-1">
+              {d.present ? (
+                <Check size={15} className="mt-[3px] shrink-0 text-green-700" aria-label={t('doc.present')} />
+              ) : (
+                <X size={15} className="mt-[3px] shrink-0 text-red-700" aria-label={t('doc.missing')} />
+              )}
+              <span className={cn(!d.present && 'text-red-800')}>
+                {d[lang]}
+                {!d.present && <span className="ml-1.5 text-xs font-medium">· {t('doc.missing')}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section title={t('sec.names')} id="sec-names" meta={t('names.against', { name: app.applicantName })}>
+        <ul className="divide-y divide-line border-y border-line text-sm">
+          {names.checks.map((c) => {
+            const Icon = c.result === 'match' ? UserCheck : UserX
+            return (
+              <li key={c.document} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
+                <span className="min-w-0 flex-1">{c[lang]}</span>
+                <span className="text-[13px] text-muted">{c.value}</span>
+                <span className={cn('inline-flex items-center gap-1 text-[13px]', NAME_TONE[c.result])}>
+                  <Icon size={14} aria-hidden />
+                  {t(`name.${c.result}`)}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </Section>
+    </>
+  )
+}
+
+export function VerificationSection({ app, lang }: { app: ApplicationWithEvents; lang: Lang }) {
   if (!app.fieldNotes && !app.riRecommendation && !app.decisionLetter) return null
+  const { t } = translator(lang)
   const diff = incomeDifference(app.declaredIncome, app.observedIncome)
   return (
-    <Card>
-      <CardHeader
-        title="ஆய்வு மற்றும் பரிந்துரை"
-        en="Verification and recommendation"
-        icon={<UserCheck size={18} aria-hidden />}
-      />
-      <div className="flex flex-col gap-4 p-4 sm:p-5">
+    <Section title={t('sec.verification')} id="sec-verification">
+      <div className="flex flex-col gap-5 text-sm">
         {app.fieldNotes && (
           <div>
-            <h3 className="text-sm font-semibold">
-              <Bi ta="கள ஆய்வுக் குறிப்பு (VAO)" en="Field notes" inline />
-            </h3>
-            <p className="mt-1 rounded-lg bg-surface p-3 text-sm whitespace-pre-wrap" lang="ta">
+            <h3 className="mb-1 text-[13px] font-medium text-muted">{t('ver.fieldNotes')}</h3>
+            <p className="whitespace-pre-wrap" lang="ta">
               {app.fieldNotes}
             </p>
             {app.observedIncome !== null && diff && (
-              <div className="mt-2">
-                <IncomeDiffNote
-                  declared={app.declaredIncome}
-                  observed={app.observedIncome}
-                  flagged={diff.flagged}
-                  percent={diff.percent}
-                  direction={diff.direction}
-                />
-              </div>
+              <IncomeDiffNote
+                className="mt-2"
+                lang={lang}
+                declared={app.declaredIncome}
+                observed={app.observedIncome}
+                flagged={diff.flagged}
+                percent={diff.percent}
+                direction={diff.direction}
+              />
             )}
           </div>
         )}
         {app.riRecommendation && (
           <div>
-            <h3 className="text-sm font-semibold">
-              <Bi ta="வருவாய் ஆய்வாளர் பரிந்துரை" en="RI recommendation" inline />
-            </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <Badge
-                tone={
-                  app.riRecommendation === 'APPROVE' ? 'green' : app.riRecommendation === 'REJECT' ? 'red' : 'amber'
-                }
-              >
-                {RECOMMENDATION_LABELS[app.riRecommendation]?.ta}
-              </Badge>
+            <h3 className="mb-1 text-[13px] font-medium text-muted">{t('ver.riRec')}</h3>
+            <p className="flex flex-wrap items-center gap-x-4">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    app.riRecommendation === 'APPROVE'
+                      ? 'bg-green-600'
+                      : app.riRecommendation === 'REJECT'
+                        ? 'bg-red-600'
+                        : 'bg-amber-500',
+                  )}
+                  aria-hidden
+                />
+                {RECOMMENDATION_LABELS[app.riRecommendation]?.[lang]}
+              </span>
               {app.certifiedIncome !== null && (
-                <span className="text-sm">
-                  <span lang="ta">சான்றுக்கான வருமானம்</span>: <strong>{formatRupees(app.certifiedIncome)}</strong>
+                <span className="text-muted">
+                  {t('ver.certified')}{' '}
+                  <span className="text-ink tabular-nums">{formatRupees(app.certifiedIncome)}</span>
                 </span>
               )}
-            </div>
+            </p>
             {app.riRemarks && (
-              <p className="mt-2 text-sm whitespace-pre-wrap" lang="ta">
+              <p className="mt-1 whitespace-pre-wrap" lang="ta">
                 {app.riRemarks}
               </p>
             )}
@@ -165,94 +259,22 @@ export function VerificationCard({ app }: { app: ApplicationWithEvents }) {
         )}
         {app.decisionLetter && (
           <div>
-            <h3 className="text-sm font-semibold">
-              <Bi ta="விண்ணப்பதாரருக்கான கடிதம்" en="Letter to applicant" inline />
-            </h3>
-            <p className="mt-1 rounded-lg border border-line p-3 text-sm whitespace-pre-wrap" lang="ta">
+            <h3 className="mb-1 text-[13px] font-medium text-muted">{t('ver.letter')}</h3>
+            <p className="rounded-md bg-surface p-3 whitespace-pre-wrap ring-1 ring-line" lang="ta">
               {app.decisionLetter}
             </p>
           </div>
         )}
       </div>
-    </Card>
+    </Section>
   )
 }
 
-const nameTone: Record<NameMatch, { tone: 'green' | 'amber' | 'red'; ta: string; en: string }> = {
-  match: { tone: 'green', ta: 'பொருந்துகிறது', en: 'Matches' },
-  minor: { tone: 'amber', ta: 'சிறு எழுத்து வேறுபாடு', en: 'Minor spelling difference' },
-  mismatch: { tone: 'red', ta: 'பொருந்தவில்லை', en: 'Does not match' },
-}
-
-export function DocumentsCard({ app }: { app: ApplicationWithEvents }) {
-  const docs = checkDocuments(app.incomeType, app.documents)
-  const names = checkNames(app)
+export function HistorySection({ events, lang }: { events: ApplicationWithEvents['events']; lang: Lang }) {
+  const { t } = translator(lang)
   return (
-    <Card>
-      <CardHeader
-        title="ஆவணச் சரிபார்ப்பு"
-        en="Automatic document check"
-        icon={<FileCheck2 size={18} aria-hidden />}
-        right={
-          docs.complete ? <Badge tone="green">முழுமை</Badge> : <Badge tone="amber">{docs.missing.length} இல்லை</Badge>
-        }
-      />
-      <ul className="flex flex-col divide-y divide-line px-4 sm:px-5">
-        {docs.items.map((d) => (
-          <li key={d.en} className="flex items-center gap-3 py-2.5">
-            {d.present ? (
-              <FileCheck2 size={18} className="shrink-0 text-green-700" aria-label="உள்ளது (present)" />
-            ) : (
-              <FileX2 size={18} className="shrink-0 text-red-700" aria-label="இல்லை (missing)" />
-            )}
-            <Bi
-              ta={d.ta}
-              en={d.present ? d.en : `${d.en}: missing`}
-              className={clsx('text-sm', !d.present && 'text-red-800')}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="border-t border-line px-4 py-3 sm:px-5">
-        <h3 className="mb-2 text-sm font-semibold">
-          <Bi ta="பெயர் ஒப்பீடு" en={`Name check against "${app.applicantName}"`} />
-        </h3>
-        <ul className="flex flex-col gap-2">
-          {names.checks.map((c) => {
-            const t = nameTone[c.result]
-            const Icon = c.result === 'match' ? UserRoundCheck : UserX
-            return (
-              <li key={c.document} className="flex items-start gap-3 text-sm">
-                <Icon
-                  size={18}
-                  className={clsx(
-                    'mt-0.5 shrink-0',
-                    c.result === 'match' ? 'text-green-700' : c.result === 'minor' ? 'text-amber-700' : 'text-red-700',
-                  )}
-                  aria-hidden
-                />
-                <div className="min-w-0 flex-1">
-                  <div lang="ta">{c.ta}</div>
-                  <div className="text-xs text-muted">&quot;{c.value}&quot;</div>
-                </div>
-                <Badge tone={t.tone}>
-                  <span lang="ta">{t.ta}</span>
-                  <span className="sr-only"> ({t.en})</span>
-                </Badge>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
-    </Card>
-  )
-}
-
-export function HistoryTimeline({ events }: { events: ApplicationWithEvents['events'] }) {
-  return (
-    <Card>
-      <CardHeader title="வரலாறு" en="History: every step, who and when" icon={<History size={18} aria-hidden />} />
-      <ol className="flex flex-col px-4 py-4 sm:px-5">
+    <Section title={t('sec.history')} id="sec-history" className="border-t-0 pt-0 lg:border-t lg:pt-5">
+      <ol className="flex flex-col">
         {[...events].reverse().map((e, i, arr) => {
           const label = ACTION_LABELS[e.action as keyof typeof ACTION_LABELS] ?? { ta: e.action, en: e.action }
           const role = ACTOR_ROLE_LABELS[e.actorRole] ?? { ta: e.actorRole, en: e.actorRole }
@@ -264,59 +286,53 @@ export function HistoryTimeline({ events }: { events: ApplicationWithEvents['eve
                 ? 'bg-red-600'
                 : e.action === 'RETURN'
                   ? 'bg-amber-500'
-                  : 'bg-brand-600'
+                  : 'bg-zinc-400'
           return (
             <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
-              {i < arr.length - 1 && <span className="absolute top-4 left-[7px] h-full w-px bg-line" aria-hidden />}
+              {i < arr.length - 1 && <span className="absolute top-3 bottom-0 left-[3.5px] w-px bg-line" aria-hidden />}
               <span
-                className={clsx('relative mt-1.5 size-3.5 shrink-0 rounded-full ring-4 ring-white', dot)}
+                className={cn('relative mt-[7px] size-2 shrink-0 rounded-full ring-4 ring-white', dot)}
                 aria-hidden
               />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-semibold" lang="ta">
-                    {label.ta}
-                  </span>
-                  <span className="text-xs text-muted">{label.en}</span>
-                </div>
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="font-medium">{label[lang]}</div>
                 <div className="text-xs text-muted">
                   {e.actor && (
                     <>
                       <span lang="ta">{e.actor.name}</span> ·{' '}
                     </>
                   )}
-                  <span lang="ta">{role.ta}</span> ({role.en}) ·{' '}
-                  <time dateTime={e.createdAt.toISOString()}>{formatDateTimeIST(e.createdAt)}</time>
+                  {role[lang]} · <time dateTime={e.createdAt.toISOString()}>{formatDateTimeIST(e.createdAt)}</time>
                 </div>
                 {e.fromStatus && e.toStatus && (
-                  <div className="mt-1 text-xs text-muted" lang="ta">
-                    {STATUS_LABELS[e.fromStatus].ta} → {STATUS_LABELS[e.toStatus].ta}
+                  <div className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                    {STATUS_LABELS[e.fromStatus][lang]}
+                    <ChevronRight size={12} aria-hidden />
+                    {STATUS_LABELS[e.toStatus][lang]}
                   </div>
                 )}
                 {e.note && (
-                  <p className="mt-1.5 rounded-lg bg-surface px-3 py-2 text-sm whitespace-pre-wrap" lang="ta">
+                  <p className="mt-1.5 whitespace-pre-wrap text-zinc-800" lang="ta">
                     {e.note}
                   </p>
                 )}
                 {e.aiSuggestion && (
-                  <details className="mt-1.5 rounded-lg border border-line text-sm">
-                    <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-2 px-3 py-1.5">
-                      <SourceChip source={e.aiSource ?? 'rules'} />
-                      <span lang="ta">{edited ? 'அலுவலர் திருத்தினார்' : 'மாற்றமின்றி ஏற்கப்பட்டது'}</span>
-                      <span className="text-xs text-muted">
-                        {edited ? 'Officer edited the suggestion' : 'Accepted as is'}
-                      </span>
+                  <details className="group mt-1.5">
+                    <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 text-xs text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+                      <ChevronRight size={12} className="transition-transform group-open:rotate-90" aria-hidden />
+                      <Badge>{e.aiSource ?? 'rules'}</Badge>
+                      {edited ? t('hist.edited') : t('hist.asIs')}
                     </summary>
-                    <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2">
+                    <div className="mt-1 grid gap-3 border-l border-line pl-3 sm:grid-cols-2">
                       <div>
-                        <p className="mb-1 text-xs font-semibold text-muted">AI பரிந்துரை · AI suggestion</p>
+                        <p className="mb-0.5 text-xs font-medium text-muted">{t('hist.suggestion')}</p>
                         <p className="whitespace-pre-wrap" lang="ta">
                           {e.aiSuggestion}
                         </p>
                       </div>
                       {e.finalText && (
                         <div>
-                          <p className="mb-1 text-xs font-semibold text-muted">இறுதி உரை · Final (by officer)</p>
+                          <p className="mb-0.5 text-xs font-medium text-muted">{t('hist.final')}</p>
                           <p className="whitespace-pre-wrap" lang="ta">
                             {e.finalText}
                           </p>
@@ -330,6 +346,6 @@ export function HistoryTimeline({ events }: { events: ApplicationWithEvents['eve
           )
         })}
       </ol>
-    </Card>
+    </Section>
   )
 }
