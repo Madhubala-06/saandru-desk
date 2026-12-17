@@ -1,0 +1,76 @@
+'use client'
+
+import { useRef, useState, type ReactNode } from 'react'
+import { useFormStatus } from 'react-dom'
+import { useT } from './lang-provider'
+import { HoldButton, type HoldTone } from './react-bits/hold-button'
+import { Button } from './ui/button'
+
+// Final Approve / Reject inside the confirm dialog: press and hold for one second (mouse, touch,
+// or Enter / Space on a keyboard). People who cannot hold (for example some screen reader and
+// switch users) can choose "confirm with one press", which shows an ordinary confirm button:
+// still two deliberate steps, like the hold.
+export function HoldConfirm({
+  formId,
+  action,
+  tone,
+  children,
+}: {
+  formId: string
+  action: string
+  tone: HoldTone
+  children: ReactNode
+}) {
+  const { t } = useT()
+  // The dialog is a React child of the form, so useFormStatus still sees the submission.
+  const { pending } = useFormStatus()
+  const submitter = useRef<HTMLButtonElement>(null)
+  const [plain, setPlain] = useState(false)
+
+  function submit() {
+    const form = document.getElementById(formId) as HTMLFormElement | null
+    form?.requestSubmit(submitter.current ?? undefined)
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row-reverse sm:items-center sm:gap-3">
+      <button ref={submitter} type="submit" form={formId} name="action" value={action} hidden tabIndex={-1} />
+      {plain ? (
+        <Button
+          type="submit"
+          form={formId}
+          name="action"
+          value={action}
+          variant={tone === 'red' ? 'destructive' : 'approve'}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          {pending ? t('panel.saving') : children}
+        </Button>
+      ) : (
+        <HoldButton
+          tone={tone}
+          hint={t('hold.sr')}
+          doneLabel={t('panel.saving')}
+          disabled={pending}
+          onHold={submit}
+          className="w-full sm:w-auto"
+        >
+          {children}
+        </HoldButton>
+      )}
+      {!plain && (
+        <div className="flex flex-col text-xs leading-snug text-muted sm:items-end sm:text-right">
+          <span>{t('hold.hint')}</span>
+          <button
+            type="button"
+            onClick={() => setPlain(true)}
+            className="-my-1 self-start py-1 underline decoration-zinc-300 underline-offset-2 hover:text-ink sm:self-end"
+          >
+            {t('hold.fallback')}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

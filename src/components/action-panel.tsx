@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import { useFormStatus } from 'react-dom'
 import { aiAssistAction } from '@/app/actions/ai'
 import { workflowAction, type ActionState } from '@/app/actions/workflow'
@@ -52,7 +53,7 @@ export function ActionPanel({ app }: { app: PanelApp }) {
       case 'RI_REVIEW':
         return <RiReview app={app} setAi={setAi} />
       case 'TAHSILDAR_DECISION':
-        return <TahsildarDecision app={app} setAi={setAi} formId={formId} resetKey={state} />
+        return <TahsildarDecision app={app} ai={ai} setAi={setAi} formId={formId} resetKey={state} />
       default:
         return null
     }
@@ -78,6 +79,12 @@ export function ActionPanel({ app }: { app: PanelApp }) {
 }
 
 type SetAi = (v: { text: string; source: string } | null) => void
+
+// Only the VAO step uses dictation; it renders nothing where speech recognition is missing.
+const VoiceDictation = dynamic(() => import('./voice-dictation').then((m) => m.VoiceDictation), { ssr: false })
+
+// Only needed inside the Tahsildar's confirm dialog when the AI letter was edited.
+const RewriteDiff = dynamic(() => import('./react-bits/rewrite-diff').then((m) => m.RewriteDiff))
 type Confirmable = { formId: string; resetKey: unknown }
 
 function SubmitButton({ action, children, disabled }: { action: string; children: ReactNode; disabled?: boolean }) {
@@ -216,6 +223,7 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
           onChange={(e) => setNotes(e.target.value)}
           lang="ta"
         />
+        <VoiceDictation onText={(text) => setNotes((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))} />
       </Field>
       <Field label={t('vao.income')} htmlFor="observedIncome">
         <Input
@@ -337,7 +345,13 @@ const DECISION_DOT: Record<Decision, string> = {
   REJECT: 'bg-red-600',
 }
 
-function TahsildarDecision({ app, setAi, formId, resetKey }: { app: PanelApp; setAi: SetAi } & Confirmable) {
+function TahsildarDecision({
+  app,
+  ai,
+  setAi,
+  formId,
+  resetKey,
+}: { app: PanelApp; ai: { text: string } | null; setAi: SetAi } & Confirmable) {
   const { t, lang } = useT()
   const initial = (['APPROVE', 'REJECT', 'RETURN'] as const).find((d) => d === app.riRecommendation) ?? 'APPROVE'
   const [decision, setDecision] = useState<Decision>(initial)
@@ -348,6 +362,7 @@ function TahsildarDecision({ app, setAi, formId, resetKey }: { app: PanelApp; se
   const riRec = (['APPROVE', 'REJECT', 'RETURN'] as const).find((d) => d === app.riRecommendation)
   const differsFromRi = riRec !== undefined && riRec !== decision
   const certifiedNumber = Number(certified.replace(/,/g, '')) || 0
+  const editedAi = ai && ai.text.trim() !== letter.trim() ? ai.text : null
   return (
     <>
       <Intro>{t('tah.intro')}</Intro>
@@ -431,6 +446,7 @@ function TahsildarDecision({ app, setAi, formId, resetKey }: { app: PanelApp; se
           title={t('tah.confirmTitle')}
           description={decision === 'RETURN' ? t('tah.returnDesc') : t('tah.finalDesc')}
           confirmLabel={t(`decConfirm.${decision}`)}
+          hold={decision === 'APPROVE' ? 'brand' : decision === 'REJECT' ? 'red' : undefined}
         >
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             <dt className="text-muted">{t('tah.decisionLabel')}</dt>
@@ -452,7 +468,20 @@ function TahsildarDecision({ app, setAi, formId, resetKey }: { app: PanelApp; se
             </Note>
           )}
           {needsReason && <DialogText label={t('panel.reason')} text={reason} />}
-          <DialogText label={t('tah.letter')} text={letter} tall />
+          {editedAi ? (
+            <div className="min-w-0">
+              <p className="mb-1 text-xs font-medium text-muted">{t('tah.letterChanges')}</p>
+              <div className="max-h-56 overflow-y-auto rounded-md bg-surface p-3 ring-1 ring-line">
+                <RewriteDiff
+                  original={editedAi}
+                  revised={letter}
+                  labels={{ removed: t('hist.diffRemoved'), added: t('hist.diffAdded') }}
+                />
+              </div>
+            </div>
+          ) : (
+            <DialogText label={t('tah.letter')} text={letter} tall />
+          )}
         </ConfirmSubmit>
       </ButtonRow>
     </>

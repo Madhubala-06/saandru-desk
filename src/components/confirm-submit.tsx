@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ComponentProps, type ReactNode } from 'react'
+import dynamic from 'next/dynamic'
 import { useFormStatus } from 'react-dom'
 import { useT } from './lang-provider'
 import {
@@ -17,10 +18,16 @@ import { Button } from './ui/button'
 
 type Variant = ComponentProps<typeof Button>['variant']
 
+// Loaded when a final decision dialog opens, not with the page.
+const HoldConfirm = dynamic(() => import('./hold-confirm').then((m) => m.HoldConfirm), {
+  loading: () => <div className="h-11 w-full rounded-md border border-line sm:h-9 sm:w-40" aria-hidden />,
+})
+
 // A button that opens a confirm dialog. Only the dialog's confirm button submits the form,
 // using the `form` attribute because the dialog is rendered in a portal outside the <form>.
 // `resetKey` is the latest server action result: when a new result arrives (for example an
-// error), the dialog closes so the officer sees the message on the page.
+// error), the dialog closes so the officer sees the message on the page. With `hold`, the
+// confirm button is press-and-hold (final, irreversible decisions).
 export function ConfirmSubmit({
   formId,
   action,
@@ -32,6 +39,7 @@ export function ConfirmSubmit({
   title,
   description,
   confirmLabel,
+  hold,
   children,
 }: {
   formId: string
@@ -44,6 +52,7 @@ export function ConfirmSubmit({
   title: ReactNode
   description: ReactNode
   confirmLabel: ReactNode
+  hold?: 'brand' | 'red'
   children?: ReactNode
 }) {
   const { t } = useT()
@@ -65,13 +74,19 @@ export function ConfirmSubmit({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {children && <div className="flex min-w-0 flex-col gap-3 text-sm">{children}</div>}
-        <AlertDialogFooter className="gap-2 border-t border-line pt-4 sm:gap-2">
+        <AlertDialogFooter className="gap-2 border-t border-line pt-4 sm:items-center sm:gap-2">
           <AlertDialogCancel variant="secondary" className="w-full sm:w-auto">
             {t('panel.goBack')}
           </AlertDialogCancel>
-          <ConfirmButton formId={formId} action={action} variant={variant} icon={icon}>
-            {confirmLabel}
-          </ConfirmButton>
+          {hold ? (
+            <HoldConfirm formId={formId} action={action} tone={hold}>
+              {confirmLabel}
+            </HoldConfirm>
+          ) : (
+            <ConfirmButton formId={formId} action={action} variant={variant} icon={icon}>
+              {confirmLabel}
+            </ConfirmButton>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
