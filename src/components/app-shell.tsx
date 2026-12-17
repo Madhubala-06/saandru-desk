@@ -12,7 +12,9 @@ import { LazyCommandPalette, SearchButton } from './command-palette-trigger'
 import { LangProvider, PendingContent } from './lang-provider'
 import { LanguageToggle } from './language-toggle'
 import { MobileTabs, SidebarNav, type NavItem } from './nav-links'
+import { ToastHost } from './toast-host'
 import { Skeleton } from './ui/skeleton'
+import { TooltipProvider } from './ui/tooltip'
 
 // Desktop: slim left sidebar. Phones: compact top bar and a bottom tab bar.
 //
@@ -25,64 +27,67 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <LangProvider lang={lang}>
-      <div lang={lang} className="min-h-screen lg:pl-68">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm"
-        >
-          {t('shell.skip')}
-        </a>
+      <TooltipProvider delayDuration={300}>
+        <div lang={lang} className="min-h-screen lg:pl-68">
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm"
+          >
+            {t('shell.skip')}
+          </a>
 
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col border-r border-line bg-surface lg:flex">
-          <div className="flex h-14 items-center px-5">
-            <Wordmark />
-          </div>
-          <div className="px-3">
-            <SearchButton label={t('nav.search')} />
-          </div>
-          <Suspense fallback={<NavSkeleton />}>
-            <ShellNav lang={lang} variant="sidebar" />
-          </Suspense>
-          <div className="mt-auto flex flex-col gap-3 border-t border-line px-5 py-4">
-            <Suspense fallback={<UserSkeleton />}>
-              <ShellUser lang={lang} />
+          <aside className="fixed inset-y-0 left-0 z-30 hidden w-68 flex-col border-r border-line bg-surface lg:flex">
+            <div className="flex h-14 items-center px-5">
+              <Wordmark />
+            </div>
+            <div className="px-3">
+              <SearchButton label={t('nav.search')} />
+            </div>
+            <Suspense fallback={<NavSkeleton />}>
+              <ShellNav lang={lang} variant="sidebar" />
             </Suspense>
-            <LanguageToggle label={t('shell.language')} />
-            <form action={logoutAction}>
+            <div className="mt-auto flex flex-col gap-3 border-t border-line px-5 py-4">
+              <Suspense fallback={<UserSkeleton />}>
+                <ShellUser lang={lang} />
+              </Suspense>
+              <LanguageToggle label={t('shell.language')} />
+              <form action={logoutAction}>
+                <button
+                  type="submit"
+                  className="-ml-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-zinc-100 hover:text-ink"
+                >
+                  <LogOut size={15} aria-hidden />
+                  {t('shell.logout')}
+                </button>
+              </form>
+            </div>
+          </aside>
+
+          <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur lg:hidden">
+            <Wordmark />
+            <LanguageToggle label={t('shell.language')} className="ml-auto shrink-0" />
+            <form action={logoutAction} className="shrink-0">
               <button
                 type="submit"
-                className="-ml-2 flex min-h-8 items-center gap-2 rounded-md px-2 text-sm text-muted hover:bg-zinc-100 hover:text-ink"
+                aria-label={t('shell.logout')}
+                title={t('shell.logout')}
+                className="-mr-2 flex size-11 items-center justify-center rounded-md text-muted hover:bg-zinc-100 hover:text-ink"
               >
-                <LogOut size={15} aria-hidden />
-                {t('shell.logout')}
+                <LogOut size={18} aria-hidden />
               </button>
             </form>
-          </div>
-        </aside>
+          </header>
 
-        <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur lg:hidden">
-          <Wordmark />
-          <LanguageToggle label={t('shell.language')} className="ml-auto shrink-0" />
-          <form action={logoutAction} className="shrink-0">
-            <button
-              type="submit"
-              aria-label={t('shell.logout')}
-              title={t('shell.logout')}
-              className="-mr-2 flex size-11 items-center justify-center rounded-md text-muted hover:bg-zinc-100 hover:text-ink"
-            >
-              <LogOut size={18} aria-hidden />
-            </button>
-          </form>
-        </header>
+          <main id="main" className="px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
+            <PendingContent className="max-w-[1160px]">{children}</PendingContent>
+          </main>
 
-        <main id="main" className="px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
-          <PendingContent className="max-w-[1160px]">{children}</PendingContent>
-        </main>
-
-        <Suspense fallback={null}>
-          <ShellNav lang={lang} variant="mobile" />
-        </Suspense>
-      </div>
+          <Suspense fallback={null}>
+            <ShellNav lang={lang} variant="mobile" />
+          </Suspense>
+          <ToastHost />
+        </div>
+      </TooltipProvider>
     </LangProvider>
   )
 }

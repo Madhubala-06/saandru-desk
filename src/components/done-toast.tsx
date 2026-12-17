@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { toast } from 'sonner'
+import { showDoneToast } from './toast-host'
 
 // After a workflow action the server redirects to /?done=ACTION&ref=...&id=...
 // This shows a toast once, then removes the query so a refresh does not show it again.
@@ -21,20 +20,7 @@ export function DoneToast({
 }) {
   const router = useRouter()
   useEffect(() => {
-    toast.success(title, {
-      id: `done-${refNo}`,
-      duration: 10000,
-      description: (
-        <span className="flex flex-wrap items-center gap-x-2">
-          <span className="font-mono text-xs">{refNo}</span>
-          {id && (
-            <Link href={`/applications/${id}`} className="font-medium text-brand-700 underline underline-offset-2">
-              {linkLabel}
-            </Link>
-          )}
-        </span>
-      ),
-    })
+    showDoneToast({ title, refNo, id, linkLabel })
     router.replace('/', { scroll: false })
   }, [title, refNo, id, linkLabel, router])
   return null
