@@ -1,5 +1,9 @@
 import clsx from 'clsx'
 import type { ComponentProps, ReactNode } from 'react'
+import { Badge as BadgeBase } from './ui/badge'
+import { buttonVariants } from './ui/button'
+
+export { Skeleton } from './ui/skeleton'
 
 // Tamil label with a small English helper underneath or beside it.
 export function Bi({
@@ -69,38 +73,20 @@ const toneClass: Record<Tone, string> = {
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
 }
 
-export function Badge({
-  tone = 'neutral',
-  children,
-  className,
-}: {
-  tone?: Tone
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap',
-        toneClass[tone],
-        className,
-      )}
-    >
-      {children}
-    </span>
-  )
+// Soft coloured pill. Built on the shadcn/ui Badge (see ./ui/badge for the tones).
+export function Badge({ tone = 'neutral', ...props }: { tone?: Tone } & ComponentProps<'span'>) {
+  return <BadgeBase variant={tone} {...props} />
 }
 
-const buttonBase =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
-
+// Class names for links and native buttons that should look like buttons.
+// Backed by the shadcn/ui button variants so <Button> and these stay in sync.
 export const buttonStyles = {
-  primary: clsx(buttonBase, 'bg-brand-700 text-white hover:bg-brand-800'),
-  approve: clsx(buttonBase, 'bg-green-700 text-white hover:bg-green-800'),
-  danger: clsx(buttonBase, 'bg-red-700 text-white hover:bg-red-800'),
-  warn: clsx(buttonBase, 'border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'),
-  secondary: clsx(buttonBase, 'border border-line bg-white text-ink hover:bg-gray-50'),
-  ghost: clsx(buttonBase, 'min-h-10 px-3 text-brand-700 hover:bg-brand-50'),
+  primary: buttonVariants(),
+  approve: buttonVariants({ variant: 'approve' }),
+  danger: buttonVariants({ variant: 'destructive' }),
+  warn: buttonVariants({ variant: 'warn' }),
+  secondary: buttonVariants({ variant: 'secondary' }),
+  ghost: buttonVariants({ variant: 'ghost', size: 'sm' }),
 }
 
 export function Field({
@@ -148,8 +134,4 @@ export function Alert({
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
-}
-
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={clsx('animate-pulse rounded-lg bg-gray-200/70', className)} />
 }

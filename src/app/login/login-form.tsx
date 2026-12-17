@@ -3,7 +3,9 @@
 import { useActionState, useState } from 'react'
 import { AlertCircle, LogIn, UserRound } from 'lucide-react'
 import { loginAction, type LoginState } from '@/app/actions/auth'
-import { Alert, Bi, buttonStyles, Card, Field, inputStyles } from '@/components/ui'
+import { Alert, Bi, Card, Field } from '@/components/ui'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { ROLE_LABELS } from '@/lib/labels'
 import type { Role } from '@/lib/workflow'
 
@@ -28,25 +30,23 @@ export function LoginForm() {
         </h2>
         <form action={formAction} className="flex flex-col gap-4">
           <Field label="மின்னஞ்சல்" en="Email" htmlFor="email">
-            <input
+            <Input
               id="email"
               name="email"
               type="email"
               autoComplete="username"
               required
-              className={inputStyles}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
           <Field label="கடவுச்சொல்" en="Password" htmlFor="password">
-            <input
+            <Input
               id="password"
               name="password"
               type="password"
               autoComplete="current-password"
               required
-              className={inputStyles}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -56,10 +56,10 @@ export function LoginForm() {
               {state.error}
             </Alert>
           )}
-          <button type="submit" className={buttonStyles.primary} disabled={pending}>
+          <Button type="submit" disabled={pending}>
             <LogIn size={20} aria-hidden />
             {pending ? 'உள்நுழைகிறது…' : 'உள்நுழைக'}
-          </button>
+          </Button>
         </form>
       </Card>
 
