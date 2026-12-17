@@ -1,4 +1,6 @@
 import 'server-only'
+import { cache } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
 import type { Prisma } from '@prisma/client'
 import { prisma } from './db'
 import { checkDocuments, checkNames } from './documents'
@@ -55,18 +57,21 @@ function enrich(row: ListRow, now: Date) {
 
 export type QueueItem = ReturnType<typeof enrich>
 
+// One query for the files plus, for roles other than the clerk, the per-status counts (shared
+// with the navigation). Both run at the same time. Urgency counts are derived from the rows, not extra queries.
 export async function getQueue(role: Role) {
   const now = new Date()
-  const rows = await prisma.application.findMany({
-    where: { status: { in: queueStatuses(role) } },
-    select: listSelect,
-    orderBy: { dueAt: 'asc' },
-  })
+  const [rows, returnedOthers] = await Promise.all([
+    prisma.application.findMany({
+      where: { status: { in: queueStatuses(role) } },
+      select: listSelect,
+      orderBy: { dueAt: 'asc' },
+    }),
+    role === 'CLERK' ? null : getStatusCounts().then((c) => c.RETURNED ?? 0),
+  ])
   const items = rows.map((r) => enrich(r, now))
   const active = items.filter((i) => i.status !== 'RETURNED')
   const returned = items.filter((i) => i.status === 'RETURNED')
-  const returnedTotal =
-    role === 'CLERK' ? returned.length : await prisma.application.count({ where: { status: 'RETURNED' } })
   return {
     active,
     returned,
@@ -74,7 +79,7 @@ export async function getQueue(role: Role) {
       queue: active.length,
       overdue: active.filter((i) => i.urgency === 'overdue').length,
       soon: active.filter((i) => i.urgency === 'soon').length,
-      returned: returnedTotal,
+      returned: returnedOthers ?? returned.length,
     },
   }
 }
@@ -94,48 +99,75 @@ export async function getAllApplications(filters: ListFilters) {
       { refNo: { contains: q, mode: 'insensitive' } },
     ]
   }
-  const rows = await prisma.application.findMany({ where, select: listSelect, orderBy: { dueAt: 'asc' } })
+  // The list and the village options do not depend on each other: fetch them together.
+  const [rows, villages] = await Promise.all([
+    prisma.application.findMany({ where, select: listSelect, orderBy: { dueAt: 'asc' } }),
+    prisma.application.findMany({
+      distinct: ['villageEn'],
+      select: { village: true, villageEn: true },
+      orderBy: { villageEn: 'asc' },
+    }),
+  ])
   let items = rows.map((r) => enrich(r, now))
   if (filters.urgency && filters.urgency !== 'ALL') items = items.filter((i) => i.urgency === filters.urgency)
   // Open files first (most urgent on top), closed files last.
   items = [...items.filter((i) => i.urgency !== 'closed'), ...items.filter((i) => i.urgency === 'closed')]
-  const villages = await prisma.application.findMany({
-    distinct: ['villageEn'],
-    select: { village: true, villageEn: true },
-    orderBy: { villageEn: 'asc' },
-  })
   return { items, villages }
 }
 
-export async function getApplication(id: string) {
-  return prisma.application.findUnique({
-    where: { id },
-    include: {
-      events: {
-        orderBy: { createdAt: 'asc' },
-        include: { actor: { select: { name: true, nameEn: true } } },
-      },
+// The file itself, without its history, so the main part of the page does not wait for the
+// event log. cache(): the page and anything else in the same request share one query.
+export const getApplication = cache(async (id: string) => prisma.application.findUnique({ where: { id } }))
+
+export type ApplicationDetail = NonNullable<Awaited<ReturnType<typeof getApplication>>>
+
+// The event log for one file, oldest first, with the officer's names. Streamed separately.
+export async function getHistory(applicationId: string) {
+  return prisma.event.findMany({
+    where: { applicationId },
+    orderBy: { createdAt: 'asc' },
+    select: {
+      id: true,
+      action: true,
+      actorRole: true,
+      fromStatus: true,
+      toStatus: true,
+      note: true,
+      aiSuggestion: true,
+      aiSource: true,
+      finalText: true,
+      createdAt: true,
+      actor: { select: { name: true, nameEn: true } },
     },
   })
 }
 
-export type ApplicationWithEvents = NonNullable<Awaited<ReturnType<typeof getApplication>>>
+export type HistoryEvent = Awaited<ReturnType<typeof getHistory>>[number]
+
+export const METRICS_TAG = 'metrics'
 
 // Simple impact numbers from the event log (see README: "How to measure impact").
+// Cached across requests ('use cache'), tagged so every workflow action refreshes it with
+// updateTag(METRICS_TAG). The four queries are independent and run together.
 export async function getInsights() {
-  const closed = await prisma.application.findMany({
-    where: { status: { in: ['APPROVED', 'REJECTED'] }, decidedAt: { not: null } },
-    select: { submittedAt: true, decidedAt: true, dueAt: true },
-  })
+  'use cache'
+  cacheTag(METRICS_TAG)
+  cacheLife('minutes')
+  const [closed, returns, aiEvents, open] = await Promise.all([
+    prisma.application.findMany({
+      where: { status: { in: ['APPROVED', 'REJECTED'] }, decidedAt: { not: null } },
+      select: { submittedAt: true, decidedAt: true, dueAt: true },
+    }),
+    prisma.event.count({ where: { action: 'RETURN' } }),
+    prisma.event.findMany({
+      where: { aiSuggestion: { not: null }, finalText: { not: null } },
+      select: { aiSuggestion: true, finalText: true },
+    }),
+    prisma.application.count({ where: { status: { notIn: ['APPROVED', 'REJECTED'] } } }),
+  ])
   const days = closed.map((c) => daysBetween(c.submittedAt, c.decidedAt!))
   const onTime = closed.filter((c) => c.decidedAt! <= c.dueAt).length
-  const returns = await prisma.event.count({ where: { action: 'RETURN' } })
-  const aiEvents = await prisma.event.findMany({
-    where: { aiSuggestion: { not: null }, finalText: { not: null } },
-    select: { aiSuggestion: true, finalText: true },
-  })
   const accepted = aiEvents.filter((e) => e.aiSuggestion!.trim() === e.finalText!.trim()).length
-  const open = await prisma.application.count({ where: { status: { notIn: ['APPROVED', 'REJECTED'] } } })
   return {
     decided: closed.length,
     avgDays: days.length ? Math.round((days.reduce((a, b) => a + b, 0) / days.length) * 10) / 10 : null,
@@ -147,9 +179,17 @@ export async function getInsights() {
   }
 }
 
+// Files per status in one grouped query, shared by everything in the same request (cache()):
+// the navigation count and the "Returned" tab both read from it.
+export const getStatusCounts = cache(async (): Promise<Partial<Record<Status, number>>> => {
+  const rows = await prisma.application.groupBy({ by: ['status'], _count: { _all: true } })
+  return Object.fromEntries(rows.map((r) => [r.status, r._count._all]))
+})
+
 // Number shown next to "My queue" in the navigation: every file sitting in the role's queue.
 export async function getQueueCount(role: Role) {
-  return prisma.application.count({ where: { status: { in: queueStatuses(role) } } })
+  const counts = await getStatusCounts()
+  return queueStatuses(role).reduce((n, s) => n + (counts[s] ?? 0), 0)
 }
 
 // Lightweight list for the command palette (Ctrl/Cmd+K). Scoped on the server: the Tahsildar can

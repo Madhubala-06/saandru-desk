@@ -1,12 +1,13 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { formatReview } from '@/lib/ai/assist'
+import { METRICS_TAG } from '@/lib/queries'
 import { DOC_CODES } from '@/lib/documents'
 import { dueDateFrom } from '@/lib/sla'
 import { ACTIONS, checkTransition } from '@/lib/workflow'
@@ -53,9 +54,6 @@ const Schema = z.object({
 // who is logged in, whether their role owns the current step, whether the move is allowed,
 // and whether the step's required fields are present.
 export async function workflowAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const user = await getCurrentUser()
-  if (!user) redirect('/login')
-
   const parsed = Schema.safeParse({
     applicationId: formData.get('applicationId'),
     action: formData.get('action'),
@@ -71,7 +69,15 @@ export async function workflowAction(_prev: ActionState, formData: FormData): Pr
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'தகவல் சரியில்லை (invalid input)' }
   const input = parsed.data
 
-  const app = await prisma.application.findUnique({ where: { id: input.applicationId } })
+  // The user (role from the database) and the file are looked up together.
+  const [user, app] = await Promise.all([
+    getCurrentUser(),
+    prisma.application.findUnique({
+      where: { id: input.applicationId },
+      select: { id: true, refNo: true, status: true, documents: true },
+    }),
+  ])
+  if (!user) redirect('/login')
   if (!app) return { error: 'விண்ணப்பம் கிடைக்கவில்லை (application not found)' }
 
   const check = checkTransition(user.role, app.status, input.action, input.note)
@@ -154,6 +160,11 @@ export async function workflowAction(_prev: ActionState, formData: FormData): Pr
   })
   if (!done) return { error: 'இந்த விண்ணப்பம் ஏற்கனவே மாற்றப்பட்டுவிட்டது. பக்கத்தைப் புதுப்பிக்கவும் (already changed, refresh)' }
 
-  revalidatePath('/', 'layout')
+  // Only what this move changes: the queues, this file, the All list and the cached metrics.
+  // updateTag also clears prefetched pages in the browser, so no list shows the old status.
+  updateTag(METRICS_TAG)
+  revalidatePath('/')
+  revalidatePath('/applications')
+  revalidatePath(`/applications/${app.id}`)
   redirect(`/?done=${input.action}&ref=${encodeURIComponent(app.refNo)}&id=${app.id}`)
 }

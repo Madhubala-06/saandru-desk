@@ -23,9 +23,29 @@ export type AiResponse = { ok: true; result: AiResult<unknown> } | { ok: false; 
 // AI help is only given to the officer who owns the current step, and only facts needed
 // for that step are passed to the model (see src/lib/ai/assist.ts).
 export async function aiAssistAction(req: AiRequest): Promise<AiResponse> {
-  const user = await getCurrentUser()
+  // The user and the file are looked up together; only the fields the prompts need are read.
+  const [user, app] = await Promise.all([
+    getCurrentUser(),
+    prisma.application.findUnique({
+      where: { id: req.applicationId },
+      select: {
+        status: true,
+        refNo: true,
+        applicantNameTa: true,
+        applicantName: true,
+        nameOnAadhaar: true,
+        nameOnRationCard: true,
+        incomeType: true,
+        documents: true,
+        declaredIncome: true,
+        observedIncome: true,
+        certifiedIncome: true,
+        fieldNotes: true,
+        purpose: true,
+      },
+    }),
+  ])
   if (!user) return { ok: false, error: 'மீண்டும் உள்நுழையவும் (please log in again)' }
-  const app = await prisma.application.findUnique({ where: { id: req.applicationId } })
   if (!app) return { ok: false, error: 'விண்ணப்பம் கிடைக்கவில்லை (not found)' }
   if (ownerOf(app.status) !== user.role) return { ok: false, error: 'இந்த நிலையில் உங்கள் பணி இல்லை (not your step)' }
 
