@@ -113,9 +113,6 @@ export function Field({
   )
 }
 
-export const inputStyles =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-ink placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200'
-
 export function Alert({
   tone,
   icon,

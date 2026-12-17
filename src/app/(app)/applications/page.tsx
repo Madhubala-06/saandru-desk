@@ -1,17 +1,16 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { BarChart3, Search } from 'lucide-react'
+import { BarChart3 } from 'lucide-react'
+import { ApplicationFilters } from '@/components/application-filters'
 import { ApplicationList } from '@/components/application-list'
-import { Bi, buttonStyles, Card, CardHeader, inputStyles, Skeleton } from '@/components/ui'
+import { AllApplicationsSkeleton } from '@/components/skeletons'
+import { Bi, Card, CardHeader } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
-import { STATUS_LABELS } from '@/lib/labels'
 import { getAllApplications, getInsights } from '@/lib/queries'
-import { STATUSES } from '@/lib/workflow'
 
 export default function AllApplicationsPage({ searchParams }: PageProps<'/applications'>) {
   return (
-    <Suspense fallback={<Skeleton className="h-96" />}>
+    <Suspense fallback={<AllApplicationsSkeleton />}>
       <AllApplications searchParams={searchParams} />
     </Suspense>
   )
@@ -60,56 +59,11 @@ async function AllApplications({ searchParams }: { searchParams: PageProps<'/app
         </dl>
       </Card>
 
-      <form
-        className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-5"
-        role="search"
-      >
-        <label className="flex flex-col gap-1 text-sm font-medium lg:col-span-2">
-          <Bi ta="தேடல்" en="Name or ref no." inline />
-          <input name="q" defaultValue={filters.q} className={inputStyles} placeholder="எ.கா. முருகன் / REV103" />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          <Bi ta="நிலை" en="Status" inline />
-          <select name="status" defaultValue={filters.status ?? 'ALL'} className={inputStyles}>
-            <option value="ALL">அனைத்தும் · All</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s].ta} · {STATUS_LABELS[s].en}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          <Bi ta="அவசரம்" en="Urgency" inline />
-          <select name="urgency" defaultValue={filters.urgency ?? 'ALL'} className={inputStyles}>
-            <option value="ALL">அனைத்தும் · All</option>
-            <option value="overdue">தாமதம் · Overdue</option>
-            <option value="soon">3 நாளுக்குள் · Due soon</option>
-            <option value="ok">நேரம் உள்ளது · On track</option>
-            <option value="paused">ஆவணம் காத்திருப்பு · Returned</option>
-            <option value="closed">முடிந்தவை · Closed</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          <Bi ta="கிராமம்" en="Village" inline />
-          <select name="village" defaultValue={filters.village ?? ''} className={inputStyles}>
-            <option value="">அனைத்தும் · All</option>
-            {villages.map((v) => (
-              <option key={v.villageEn} value={v.villageEn}>
-                {v.village} · {v.villageEn}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
-          <button type="submit" className={buttonStyles.primary}>
-            <Search size={18} aria-hidden /> வடிகட்டு · Filter
-          </button>
-          <Link href="/applications" className={buttonStyles.secondary}>
-            அழி · Clear
-          </Link>
-        </div>
-      </form>
+      <ApplicationFilters
+        key={JSON.stringify(filters)}
+        villages={villages}
+        initial={{ q: filters.q, status: filters.status, urgency: filters.urgency, village: filters.village }}
+      />
 
       <p className="text-sm text-muted" aria-live="polite">
         {items.length} விண்ணப்பங்கள் · {items.length} applications
