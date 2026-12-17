@@ -3,8 +3,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowUpRight, Check, EyeOff, History, Pointer, ServerCog, SplitSquareHorizontal } from 'lucide-react'
 import { demoSignInAction } from '@/app/actions/auth'
+import { HeroBackground } from '@/components/landing/hero-background'
 import {
-  HeroBackground,
   HeroHeadline,
   PreviewTilt,
   PrimaryCta,

@@ -18,8 +18,7 @@ const DEMO: { role: Role; email: string }[] = [
 ]
 const DEMO_PASSWORD = 'Demo@1234'
 
-// Split layout: the sign-in form on the left, demo accounts as a plain list on the right
-// (below on phones). Clicking a demo row fills the form.
+// The sign-in form, then the demo accounts as a plain list. Clicking a demo row fills the form.
 export function LoginForm() {
   const { t, lang } = useT()
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, {})
@@ -27,7 +26,7 @@ export function LoginForm() {
   const [password, setPassword] = useState('')
 
   return (
-    <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16">
+    <div className="mt-8 grid gap-10">
       <form action={formAction} className="flex flex-col gap-4" aria-label={t('login.title')}>
         <Field label={t('login.email')} htmlFor="email">
           <Input
@@ -57,7 +56,7 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <section aria-labelledby="demo-h" className="lg:border-l lg:border-line lg:pl-16">
+      <section aria-labelledby="demo-h">
         <h2 id="demo-h" className="text-[13px] font-medium">
           {t('login.demo')}
         </h2>
