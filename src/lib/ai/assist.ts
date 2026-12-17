@@ -144,7 +144,18 @@ export async function fieldAssist(input: FieldAssistInput): Promise<AiResult<Fie
         observedIncome: typeof data.observedIncome === 'number' ? Math.round(data.observedIncome) : null,
         summary: typeof data.summary === 'string' ? data.summary : '',
       }
-      return { source: 'gemini', text: formatFieldSummary(clean, input.declaredIncome), data: clean }
+      // The officer's own figure always wins. If the AI reads a different figure from the notes, show it as a check.
+      const aiEstimate = clean.observedIncome
+      if (input.observedIncome) clean.observedIncome = input.observedIncome
+      let text = formatFieldSummary(clean, input.declaredIncome)
+      if (
+        input.observedIncome &&
+        aiEstimate &&
+        Math.abs(aiEstimate - input.observedIncome) / input.observedIncome > 0.1
+      ) {
+        text += `\nகவனிக்க: குறிப்பின்படி AI கணக்கிட்ட வருமானம் ${rupees(aiEstimate)}. நீங்கள் உள்ளிட்ட தொகையைச் சரிபார்க்கவும்.`
+      }
+      return { source: 'gemini', text, data: clean }
     },
     () => fieldRules(input),
   )
