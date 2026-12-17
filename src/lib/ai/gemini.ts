@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { LruCache } from '../lru'
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
-const TIMEOUT_MS = 10_000
+// Gemini free tier replies in 1-6 s, sometimes more. Each try gets 8 s; a slow or busy try is retried once.
+const TIMEOUT_MS = 8_000
 
 export function geminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim())
@@ -38,7 +39,7 @@ async function callWithRetry(prompt: string, opts: { json?: boolean }): Promise<
   try {
     return await callGeminiOnce(prompt, opts)
   } catch (err) {
-    if (!(err instanceof Error && /HTTP (429|500|503)/.test(err.message))) throw err
+    if (!(err instanceof Error && (/HTTP (429|500|503)/.test(err.message) || err.name === 'AbortError' || /abort/i.test(err.message)))) throw err
     await new Promise((r) => setTimeout(r, 800))
     return callGeminiOnce(prompt, opts)
   }
@@ -58,6 +59,7 @@ async function callGeminiOnce(prompt: string, opts: { json?: boolean }): Promise
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.3,
+          thinkingConfig: { thinkingLevel: 'minimal' },
           maxOutputTokens: 1024,
           ...(opts.json ? { responseMimeType: 'application/json' } : {}),
         },
