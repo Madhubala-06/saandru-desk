@@ -48,17 +48,25 @@ export function DocCheckSnippet({ lang }: { lang: Lang }) {
       </ul>
       <div className="mt-3 border-t border-line pt-3">
         <div className="mb-1.5 text-[12px] font-medium text-muted">{l('snip.names')}</div>
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1">
-          <span className="text-muted">{lang === 'ta' ? 'ஆதார்' : 'Aadhaar'}</span>
-          <span>Ponnammal M</span>
-          <span className="text-green-700">{t('name.match')}</span>
-          <span className="text-muted">{lang === 'ta' ? 'குடும்ப அட்டை' : 'Ration card'}</span>
-          <span>Ponnuthai M</span>
-          <span className="inline-flex items-center gap-1 font-medium text-red-700">
-            <FileWarning size={13} />
-            {t('name.mismatch')}
-          </span>
-        </div>
+        <ul className="flex flex-col gap-1.5">
+          {[
+            { doc: lang === 'ta' ? 'ஆதார்' : 'Aadhaar', name: 'Ponnammal M', ok: true },
+            { doc: lang === 'ta' ? 'குடும்ப அட்டை' : 'Ration card', name: 'Ponnuthai M', ok: false },
+          ].map((r) => (
+            <li key={r.name} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="w-24 shrink-0 text-muted">{r.doc}</span>
+              <span className="whitespace-nowrap">{r.name}</span>
+              {r.ok ? (
+                <span className="ml-auto text-green-700">{t('name.match')}</span>
+              ) : (
+                <span className="ml-auto inline-flex items-center gap-1 font-medium text-red-700">
+                  <FileWarning size={13} />
+                  {t('name.mismatch')}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </Panel>
   )
