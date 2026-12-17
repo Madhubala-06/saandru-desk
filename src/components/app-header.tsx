@@ -4,6 +4,7 @@ import { logoutAction } from '@/app/actions/auth'
 import { requireUser } from '@/lib/auth'
 import { ROLE_LABELS } from '@/lib/labels'
 import { NavLinks } from './nav-links'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 export async function AppHeader() {
   const user = await requireUser()
@@ -33,14 +34,19 @@ export async function AppHeader() {
             </div>
           </div>
           <form action={logoutAction}>
-            <button
-              type="submit"
-              className="flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm hover:bg-white/10"
-              aria-label="வெளியேறு (log out)"
-            >
-              <LogOut size={18} aria-hidden />
-              <span className="hidden md:inline">வெளியேறு</span>
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="submit"
+                  className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm hover:bg-white/10"
+                  aria-label="வெளியேறு (log out)"
+                >
+                  <LogOut size={18} aria-hidden />
+                  <span className="hidden md:inline">வெளியேறு</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>வெளியேறு · Log out</TooltipContent>
+            </Tooltip>
           </form>
         </div>
       </div>
