@@ -2,6 +2,7 @@
 // Dates are relative to "now" so overdue / due-soon items stay realistic whenever you seed.
 import { PrismaClient, type IncomeType, type Status } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { PURPOSE_EN } from '../src/lib/data-en'
 
 const prisma = new PrismaClient()
 const DAY = 24 * 60 * 60 * 1000
@@ -10,6 +11,25 @@ const daysAgo = (d: number, hour = 11) => {
   const t = new Date(now - d * DAY)
   t.setUTCHours(hour - 5, 30, 0, 0) // hour in IST
   return t
+}
+
+// English spelling of each parent / spouse name, as it would appear on Aadhaar.
+const PARENT_EN: Record<string, string> = {
+  சுப்பையா: 'Subbaiah',
+  பெருமாள்: 'Perumal',
+  கந்தசாமி: 'Kandasamy',
+  மாடசாமி: 'Madasamy',
+  கண்ணன்: 'Kannan',
+  ராமசாமி: 'Ramasamy',
+  அய்யாக்கண்ணு: 'Ayyakannu',
+  வேலுச்சாமி: 'Veluchamy',
+  'சேக் முகமது': 'Sheikh Mohammed',
+  மாரியப்பன்: 'Mariappan',
+  கருப்பசாமி: 'Karuppasamy',
+  ராஜேந்திரன்: 'Rajendran',
+  பெரியசாமி: 'Periyasamy',
+  தங்கவேலு: 'Thangavelu',
+  'பீர் முகமது': 'Peer Mohammed',
 }
 
 const BASE_DOCS = ['PHOTO', 'AADHAAR', 'ADDRESS_PROOF', 'RATION_CARD', 'SELF_DECLARATION']
@@ -491,6 +511,7 @@ async function main() {
         nameOnAadhaar: a.aadhaarName ?? a.name,
         nameOnRationCard: a.rationName ?? a.name,
         parentName: a.parent,
+        parentNameEn: PARENT_EN[a.parent] ?? null,
         aadhaarLast4: String(1000 + Math.floor(Math.random() * 9000)),
         phoneLast4: String(1000 + Math.floor(Math.random() * 9000)),
         village: a.villageTa,
@@ -498,6 +519,7 @@ async function main() {
         taluk: 'பாளையங்கோட்டை',
         district: 'திருநெல்வேலி',
         purpose: a.purpose,
+        purposeEn: PURPOSE_EN[a.purpose] ?? null,
         incomeType: a.incomeType,
         declaredIncome: a.declared,
         documents: a.docs,

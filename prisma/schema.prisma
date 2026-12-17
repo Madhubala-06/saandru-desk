@@ -50,6 +50,7 @@ model Application {
   nameOnAadhaar     String
   nameOnRationCard  String
   parentName        String
+  parentNameEn      String?
   aadhaarLast4      String
   phoneLast4        String
   village           String
@@ -57,6 +58,7 @@ model Application {
   taluk             String
   district          String
   purpose           String
+  purposeEn         String?
   incomeType        IncomeType
   declaredIncome    Int
   documents         String[]
@@ -76,6 +78,8 @@ model Application {
   events            Event[]
 
   @@index([status, dueAt])
+  @@index([villageEn, dueAt])
+  @@index([dueAt])
 }
 
 model Event {
@@ -95,4 +99,5 @@ model Event {
   createdAt     DateTime    @default(now())
 
   @@index([applicationId, createdAt])
+  @@index([action])
 }
