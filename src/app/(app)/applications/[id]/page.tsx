@@ -5,7 +5,9 @@ import { ArrowLeft, Hourglass } from 'lucide-react'
 import { ActionPanel } from '@/components/action-panel'
 import { DocumentsCard, FactsCard, HistoryTimeline, Stepper, VerificationCard } from '@/components/application-detail'
 import { StatusBadge, UrgencyBadge } from '@/components/badges'
-import { Alert, Card, Skeleton } from '@/components/ui'
+import { DetailSkeleton } from '@/components/skeletons'
+import { Alert, Card } from '@/components/ui'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { requireUser } from '@/lib/auth'
 import { checkDocuments, checkNames } from '@/lib/documents'
 import { ROLE_LABELS } from '@/lib/labels'
@@ -54,60 +56,82 @@ async function ApplicationDetail({ params }: { params: PageProps<'/applications/
           </div>
           <div className="flex flex-wrap gap-1.5">
             <StatusBadge status={app.status} />
-            <UrgencyBadge urgency={urgencyOf(app.status, app.dueAt)} days={daysLeft(app.dueAt)} />
+            <UrgencyBadge urgency={urgencyOf(app.status, app.dueAt)} days={daysLeft(app.dueAt)} focusable />
           </div>
         </div>
         <Stepper status={app.status} />
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      {/* Phones and tablets: one section at a time in tabs. Desktop (lg+): the two-column layout,
+          with every panel shown and the tab list hidden. Panels are force-mounted so the action
+          form exists only once on the page. */}
+      <Tabs defaultValue="action" className="gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-5">
+        <TabsList className="flex w-full gap-0.5 border border-line bg-white p-1 group-data-[orientation=horizontal]/tabs:h-auto lg:hidden">
+          {TABS.map((t) => (
+            <TabsTrigger
+              key={t.value}
+              value={t.value}
+              className="min-h-12 flex-auto flex-col gap-0 px-1.5 py-1.5 leading-tight whitespace-normal text-muted data-[state=active]:bg-brand-700 data-[state=active]:text-white data-[state=active]:shadow-none"
+            >
+              <span lang="ta" className="text-sm font-semibold">
+                {t.ta}
+              </span>
+              <span className="text-[11px] font-normal opacity-90">{t.en}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
         <div className="flex flex-col gap-5 lg:col-span-3">
-          {canAct ? (
-            <ActionPanel
-              app={{
-                id: app.id,
-                status: app.status,
-                declaredIncome: app.declaredIncome,
-                observedIncome: app.observedIncome,
-                certifiedIncome: app.certifiedIncome,
-                riRecommendation: app.riRecommendation,
-                returnReason: app.returnReason,
-                documents: app.documents,
-                missingDocs: docs.missing.length,
-                nameIssue: names.worst,
-              }}
-            />
-          ) : (
-            !isClosed(app.status) &&
-            owner && (
-              <Alert tone="brand" icon={<Hourglass size={18} aria-hidden />}>
-                <p lang="ta">இந்த விண்ணப்பம் தற்போது {ROLE_LABELS[owner].ta} அவர்களிடம் உள்ளது. நீங்கள் பார்க்க மட்டுமே முடியும்.</p>
-                <p className="text-xs">Currently with the {ROLE_LABELS[owner].en}. View only for you.</p>
-              </Alert>
-            )
-          )}
-          <VerificationCard app={app} />
-          <FactsCard app={app} />
+          <TabsContent value="action" forceMount tabIndex={-1} className={panelClass}>
+            {canAct ? (
+              <ActionPanel
+                app={{
+                  id: app.id,
+                  status: app.status,
+                  declaredIncome: app.declaredIncome,
+                  observedIncome: app.observedIncome,
+                  certifiedIncome: app.certifiedIncome,
+                  riRecommendation: app.riRecommendation,
+                  returnReason: app.returnReason,
+                  documents: app.documents,
+                  missingDocs: docs.missing.length,
+                  nameIssue: names.worst,
+                }}
+              />
+            ) : (
+              !isClosed(app.status) &&
+              owner && (
+                <Alert tone="brand" icon={<Hourglass size={18} aria-hidden />}>
+                  <p lang="ta">இந்த விண்ணப்பம் தற்போது {ROLE_LABELS[owner].ta} அவர்களிடம் உள்ளது. நீங்கள் பார்க்க மட்டுமே முடியும்.</p>
+                  <p className="text-xs">Currently with the {ROLE_LABELS[owner].en}. View only for you.</p>
+                </Alert>
+              )
+            )}
+            <VerificationCard app={app} />
+          </TabsContent>
+          <TabsContent value="details" forceMount tabIndex={-1} className={panelClass}>
+            <FactsCard app={app} />
+          </TabsContent>
         </div>
         <div className="flex flex-col gap-5 lg:col-span-2">
-          <DocumentsCard app={app} />
-          <HistoryTimeline events={app.events} />
+          <TabsContent value="documents" forceMount tabIndex={-1} className={panelClass}>
+            <DocumentsCard app={app} />
+          </TabsContent>
+          <TabsContent value="history" forceMount tabIndex={-1} className={panelClass}>
+            <HistoryTimeline events={app.events} />
+          </TabsContent>
         </div>
-      </div>
+      </Tabs>
     </div>
   )
 }
 
-function DetailSkeleton() {
-  return (
-    <div className="flex flex-col gap-5" aria-busy="true">
-      <span className="sr-only">ஏற்றுகிறது (loading)</span>
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-36" />
-      <div className="grid gap-5 lg:grid-cols-5">
-        <Skeleton className="h-96 lg:col-span-3" />
-        <Skeleton className="h-96 lg:col-span-2" />
-      </div>
-    </div>
-  )
-}
+const TABS = [
+  { value: 'action', ta: 'செயல்', en: 'Action' },
+  { value: 'details', ta: 'விவரம்', en: 'Details' },
+  { value: 'documents', ta: 'ஆவணங்கள்', en: 'Documents' },
+  { value: 'history', ta: 'வரலாறு', en: 'History' },
+]
+
+// Inactive panels are hidden only below lg; on desktop every panel shows. Empty panels
+// (for example no verification yet) take no space.
+const panelClass = 'flex flex-col gap-5 data-[state=inactive]:hidden lg:data-[state=inactive]:flex empty:hidden'
