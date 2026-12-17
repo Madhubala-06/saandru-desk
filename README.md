@@ -125,9 +125,16 @@ Several of these already show on the Tahsildar's office view, computed live from
 - **Tamil-first UI, one language at a time.** Tamil is the default; a தமிழ் / English toggle (sidebar, phone top bar
   and login page) stores the choice in a `saandru_lang` cookie, so the server renders the right language on the first
   request and the setting survives logout. Labels come from one dictionary, [`src/lib/i18n.ts`](src/lib/i18n.ts)
-  (a unit test checks both languages have the same keys and placeholders). Data such as names and villages stays as
-  entered, and AI output is always Tamil because it goes to citizens and officers. `lang` attributes follow the chosen
-  language, with `lang="ta"` kept on Tamil data.
+  (a unit test checks both languages have the same keys and placeholders). The toggle moves at once (`useOptimistic`),
+  the page dims slightly while the server action saves the cookie and returns the page in the new language in the same
+  round trip (no full reload), and the cookie set in the action clears the browser's cached pages so no other page shows
+  the old language ([`src/components/lang-provider.tsx`](src/components/lang-provider.tsx)).
+- **English data, not only English labels.** In English mode names, village, taluk, district and purpose are shown in
+  English: `Application.parentNameEn` and `Application.purposeEn` (nullable columns), the existing `applicantName` and
+  `villageEn`, and a small dictionary for the taluk / district (one office) and common purposes
+  ([`src/lib/data-en.ts`](src/lib/data-en.ts), unit-tested). Names keep the Tamil spelling as a muted second value,
+  because officers match them against Tamil documents. Notes typed by officers and AI output stay Tamil (they go to
+  citizens and officers); English mode labels them "In Tamil". Tamil mode is unchanged.
 - **Calm, dense, tool-like layout.** Left sidebar on desktop, top bar and bottom tabs on phones (44px+ targets). Queues are
   dense lists with hairline dividers, a 15-segment meter for the 15-day limit, and `?view=` filters (All, Overdue, Due
   soon, Returned) applied on the server. The application page is the file on the left and one sticky action panel on the
@@ -146,8 +153,27 @@ Several of these already show on the Tahsildar's office view, computed live from
   ask for confirmation in a dialog that repeats the decision, reason and letter, and warns when the Tahsildar differs from
   the RI's recommendation. AI suggestions look like a code-review suggestion (Use / Edit / Dismiss) and never submit
   anything themselves. On phones the application page uses underline tabs (Action, Details, Documents, History).
+- **A few focused interactions from React Bits.** Taken from the free [React Bits](https://reactbits.dev) registry
+  (`npx shadcn@latest add @react-bits/<Name>-TS-TW`) and adapted to the app's flat style, all in
+  [`src/components/react-bits/`](src/components/react-bits/):
+  - _Hold Button_: the Tahsildar's final Approve / Reject is press-and-hold for one second (mouse, touch, or holding
+    Enter / Space). "Can't hold? Confirm with one press" swaps in an ordinary button for people who cannot hold.
+  - _Rewrite Diff_: History shows a word-level diff "AI suggestion → final" when an officer edited a suggestion, and the
+    Tahsildar's confirm dialog shows their changes to the AI letter. Rendered on the server (no client code in History).
+  - _Voice Pill_: Tamil dictation (`ta-IN`, Web Speech API) under the VAO's field notes with a recording timer. Hidden
+    where the browser has no speech recognition.
+  - _Lattice Loader_: the "writing suggestion" row with a live stopwatch while the AI runs.
+  - _Status Mark_: stepper marks (dashed ring, progress arc, check).
+  - _Rubber Segment_: the language toggle's sliding thumb.
+
+  The originals use `motion` and Hugeicons; the adapted versions use CSS and lucide instead, so no animation library is
+  shipped. Everything respects `prefers-reduced-motion`. The diff, hold button, dictation and command palette are loaded
+  only when used.
+
 - **Privacy.** Only the last 4 digits of Aadhaar and phone are stored. The model receives only what each step needs.
-- **Small database pool.** `connection_limit=3` in the local `DATABASE_URL`, and one Prisma client per process.
+- **Database access.** Prisma with the node-postgres driver adapter ([`src/lib/db.ts`](src/lib/db.ts)); it works with
+  local Postgres and with Neon's pooled URL. `connection_limit` in `DATABASE_URL` sets the pool size (3 locally,
+  default 5). Indexes match the list queries (status + due date, village + due date, due date, event action).
 
 ### Project structure
 
@@ -172,8 +198,73 @@ src/
     auth.ts, session.ts  Login session and current user
     queries.ts           Database reads
     i18n.ts              Tamil / English UI dictionary
+    data-en.ts           English versions of Tamil data (taluk, purpose, names)
+    word-diff.ts         Word diff for AI suggestion vs final text (pure, tested)
+    lru.ts               Small LRU cache for repeated AI prompts (pure, tested)
+  components/react-bits/ Adapted React Bits components (see above)
+scripts/                 Local performance measurement and a latency proxy
 tests/                   Vitest unit tests
 ```
+
+### Performance
+
+Production runs on Vercel with the Neon database in Singapore (`ap-southeast-1`). Functions ran in Washington (`iad1`),
+so every query crossed the Pacific. Changes:
+
+- **Region.** [`vercel.json`](vercel.json) sets `"regions": ["sin1"]`, next to the database.
+- **Fewer round trips per page.** The user lookup and the page's data run at the same time: the role in the signed
+  session cookie is used as a hint to start role-scoped queries early, and the database role is still checked (a
+  mismatch re-runs the query) ([`withUserRole`](src/lib/auth.ts)). Independent queries use `Promise.all`; one grouped
+  status count serves both the navigation count and the Returned tab; history reads events and officer names together
+  instead of an `include` that runs them one after the other. React `cache()` makes the session and user lookup run once
+  per request.
+- **No duplicate queries.** With Partial Prefetching, Next.js also renders a per-session App Shell for each page request,
+  and that render started every database query a second time. Uncached reads now call `connection()` first, so they run
+  only in the real render ([`src/lib/queries.ts`](src/lib/queries.ts)). Measured: 6 queries per queue request before,
+  3 after.
+- **Streaming.** The app frame renders before the user lookup; navigation, user name, history and the office metrics
+  stream in their own `<Suspense>` boundaries with skeletons.
+- **Caching.** Office metrics use `'use cache'` with the `metrics` tag (`cacheLife('minutes')`), refreshed by `updateTag`
+  in every workflow action; revalidation is scoped to the queue, the changed file and the All list. AI answers are kept
+  in an in-memory LRU (100 entries, 10 minutes) keyed by a hash of model + mode + prompt, so the same step with the same
+  input does not call Gemini twice on one server; the 10 s timeout and one retry stay.
+- **Less JavaScript.** Command palette, Sonner toasts, hold button, diff and dictation load on first use; the tooltip
+  provider is not on the login page; the Tamil heading font is not preloaded (all three fonts are variable files split by
+  script, `display: swap`).
+- **Driver.** Prisma's node-postgres adapter roughly halved connect + first queries in the latency tests below.
+  (`@prisma/adapter-neon` was considered, but it needs a WebSocket proxy for local Postgres; node-postgres works for
+  both.)
+
+Measured locally with a production build (`next start`, local Postgres, the same seed data). `scripts/latency-proxy.mjs`
+adds a fixed delay to every database packet to imitate the old cross-region setup; `scripts/measure.mjs` mints a session
+cookie and times full responses (including streamed parts) and sums the JavaScript files each page loads.
+
+| Local, 230 ms database round trip, pool of 3 | Before (median) | After (median) |
+| -------------------------------------------- | --------------- | -------------- |
+| `/` queue (clerk)                            | 1207 ms         | 266 ms         |
+| `/` queue (Tahsildar)                        | 1212 ms         | 264 ms         |
+| `/applications/[id]`                         | 1213 ms         | 499 ms         |
+| `/applications`                              | 1221 ms         | 505 ms         |
+| `/login`                                     | 11 ms           | 10 ms          |
+
+With the database on the same machine (no added delay) all pages answer in 10 to 24 ms before and after; after is a few
+milliseconds slower there (for example 14 → 18 ms for the queue), which is within noise at that scale.
+
+| JavaScript loaded on first visit (gzip) | Before | After  |
+| --------------------------------------- | ------ | ------ |
+| `/login`                                | 226 kB | 197 kB |
+| `/` queue                               | 243 kB | 222 kB |
+| `/applications/[id]`                    | 258 kB | 249 kB |
+| `/applications`                         | 258 kB | 252 kB |
+
+Driver test (Prisma alone through the same proxy, a one-off script not kept in the repo; connect + one page's three
+queries): at 230 ms round trip
+1438 / 1451 ms with the built-in engine vs 765 / 737 ms with node-postgres; at about 2 ms round trip 64 to 200 ms vs
+37 to 48 ms. Warm queries took the same time with both.
+
+Language toggle in the local production build: the toggle shows the new choice 1 to 20 ms after the click and the page
+text changes 13 to 59 ms after it. On the server it is one request either way. Production numbers have not been
+measured yet.
 
 ## 6. How to run locally
 
@@ -200,12 +291,12 @@ npm run build        # production build
 
 Environment variables:
 
-| Name             | Required | Notes                                                             |
-| ---------------- | -------- | ----------------------------------------------------------------- |
-| `DATABASE_URL`   | yes      | PostgreSQL URL. Add `?connection_limit=3` for local Postgres.     |
-| `SESSION_SECRET` | yes      | At least 32 random characters. Signs the session cookie.          |
-| `GEMINI_API_KEY` | no       | Without it, rule-based suggestions are used and clearly labelled. |
-| `GEMINI_MODEL`   | no       | Defaults to `gemini-3.5-flash-lite`.                              |
+| Name             | Required | Notes                                                                            |
+| ---------------- | -------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`   | yes      | PostgreSQL URL (Neon: the pooled URL). `?connection_limit=3` sets the pool size. |
+| `SESSION_SECRET` | yes      | At least 32 random characters. Signs the session cookie.                         |
+| `GEMINI_API_KEY` | no       | Without it, rule-based suggestions are used and clearly labelled.                |
+| `GEMINI_MODEL`   | no       | Defaults to `gemini-3.5-flash-lite`.                                             |
 
 ## Demo logins
 
@@ -243,6 +334,15 @@ _Placeholders: add images to `docs/screenshots/`._
 - Documents are a checklist of what was uploaded on e-Sevai; the app does not store or show the files themselves.
 - No integration with e-Sevai; demo data is seeded.
 - One taluk, one office. Access control across taluks would be the next step.
+
+## Credits and licences
+
+- [shadcn/ui](https://ui.shadcn.com) and [Radix UI](https://www.radix-ui.com): MIT.
+- [React Bits](https://reactbits.dev) by David Haz ([github.com/DavidHDev/react-bits](https://github.com/DavidHDev/react-bits)):
+  MIT + Commons Clause. Free to use inside an application, including commercially; the components themselves may not be
+  sold or redistributed on their own. Adapted here: Hold Button, Rewrite Diff, Voice Pill, Lattice Loader, Status Mark,
+  Rubber Segment. Only the free registry is used.
+- [Lucide](https://lucide.dev) icons: ISC. [Sonner](https://sonner.emilkowal.ski): MIT.
 
 ## How this was built
 
