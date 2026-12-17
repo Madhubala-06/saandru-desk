@@ -99,11 +99,22 @@ export function compareNames(a: string, b: string): NameMatch {
   return 'mismatch'
 }
 
-export type NameCheck = { document: 'AADHAAR' | 'RATION_CARD'; ta: string; en: string; value: string; result: NameMatch }
+export type NameCheck = {
+  document: 'AADHAAR' | 'RATION_CARD'
+  ta: string
+  en: string
+  value: string
+  result: NameMatch
+}
 
 export function checkNames(app: { applicantName: string; nameOnAadhaar: string; nameOnRationCard: string }) {
   const checks: NameCheck[] = [
-    { document: 'AADHAAR', ...DOCS.AADHAAR, value: app.nameOnAadhaar, result: compareNames(app.applicantName, app.nameOnAadhaar) },
+    {
+      document: 'AADHAAR',
+      ...DOCS.AADHAAR,
+      value: app.nameOnAadhaar,
+      result: compareNames(app.applicantName, app.nameOnAadhaar),
+    },
     {
       document: 'RATION_CARD',
       ...DOCS.RATION_CARD,

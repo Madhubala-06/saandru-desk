@@ -84,7 +84,10 @@ describe('AI fallback', () => {
         json: async () => ({ candidates: [{ content: { parts: [{ text: 'அன்புள்ள {{NAME}}, சான்று வழங்கப்பட்டது.' }] } }] }),
       }),
     )
-    const r = await letterAssist({ decision: 'APPROVE', refNo: 'R', certifiedIncome: 1, reason: '', purpose: 'x' }, 'செல்வி')
+    const r = await letterAssist(
+      { decision: 'APPROVE', refNo: 'R', certifiedIncome: 1, reason: '', purpose: 'x' },
+      'செல்வி',
+    )
     expect(r.source).toBe('gemini')
     expect(r.text).toBe('அன்புள்ள செல்வி, சான்று வழங்கப்பட்டது.')
   })

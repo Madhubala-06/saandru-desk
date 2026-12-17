@@ -7,7 +7,9 @@ export type IncomeDiff = { flagged: boolean; percent: number; direction: 'higher
 export function incomeDifference(declared: number, observed: number | null | undefined): IncomeDiff | null {
   if (observed === null || observed === undefined || Number.isNaN(observed)) return null
   if (declared <= 0) {
-    return observed > 0 ? { flagged: true, percent: 100, direction: 'higher' } : { flagged: false, percent: 0, direction: 'same' }
+    return observed > 0
+      ? { flagged: true, percent: 100, direction: 'higher' }
+      : { flagged: false, percent: 0, direction: 'same' }
   }
   const ratio = (observed - declared) / declared
   const percent = Math.round(Math.abs(ratio) * 100)

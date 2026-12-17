@@ -16,10 +16,7 @@ const STYLE =
   'நீங்கள் தமிழ்நாடு வட்ட அலுவலக ஊழியர்களுக்கு உதவும் உதவியாளர். எளிய, மரியாதையான தமிழில் சுருக்கமாக எழுதுங்கள். ' +
   'கற்பனையான தகவல்களைச் சேர்க்க வேண்டாம். இறுதி முடிவு அலுவலருடையது.'
 
-async function withFallback<T>(
-  run: () => Promise<AiResult<T>>,
-  rules: () => AiResult<T>,
-): Promise<AiResult<T>> {
+async function withFallback<T>(run: () => Promise<AiResult<T>>, rules: () => AiResult<T>): Promise<AiResult<T>> {
   if (!geminiConfigured()) return { ...rules(), fallbackReason: 'no-key' }
   try {
     return await run()
@@ -57,7 +54,9 @@ export function docCheckRules(input: DocAssistInput): AiResult {
   lines.push('வணக்கம். உங்கள் வருமானச் சான்றிதழ் விண்ணப்பத்தைத் தொடர கீழ்க்கண்டவை தேவை:')
   input.missing.forEach((m) => lines.push(`• ${m.ta} பதிவேற்றவும்.`))
   mismatched.forEach((n) =>
-    lines.push(`• விண்ணப்பத்தில் உள்ள பெயரும் ${n.documentTa} இல் உள்ள பெயரும் ஒன்றாக இல்லை. சரியான பெயருடன் ஆவணத்தைச் சமர்ப்பிக்கவும் அல்லது பெயரைத் திருத்தவும்.`),
+    lines.push(
+      `• விண்ணப்பத்தில் உள்ள பெயரும் ${n.documentTa} இல் உள்ள பெயரும் ஒன்றாக இல்லை. சரியான பெயருடன் ஆவணத்தைச் சமர்ப்பிக்கவும் அல்லது பெயரைத் திருத்தவும்.`,
+    ),
   )
   lines.push('அருகிலுள்ள இ-சேவை மையத்தில் இவற்றைச் சமர்ப்பிக்கலாம். நன்றி.')
   return { source: 'rules', text: lines.join('\n') }
@@ -79,8 +78,18 @@ export async function docCheckAssist(input: DocAssistInput): Promise<AiResult> {
 
 // ---------- Step 2: field verification summary ----------
 
-export type FieldSummary = { familyMembers: string[]; incomeSources: string[]; observedIncome: number | null; summary: string }
-export type FieldAssistInput = { incomeType: IncomeType; declaredIncome: number; fieldNotes: string; observedIncome?: number | null }
+export type FieldSummary = {
+  familyMembers: string[]
+  incomeSources: string[]
+  observedIncome: number | null
+  summary: string
+}
+export type FieldAssistInput = {
+  incomeType: IncomeType
+  declaredIncome: number
+  fieldNotes: string
+  observedIncome?: number | null
+}
 
 const FAMILY_WORDS: [RegExp, string][] = [
   [/மனைவி/, 'மனைவி'],
@@ -254,7 +263,8 @@ export function letterRules(input: LetterInput): AiResult {
 export async function letterAssist(input: LetterInput, applicantNameTa: string): Promise<AiResult> {
   const result = await withFallback(
     async () => {
-      const kind = input.decision === 'APPROVE' ? 'ஒப்புதல்' : input.decision === 'RETURN' ? 'திருப்பி அனுப்புதல்' : 'நிராகரிப்பு'
+      const kind =
+        input.decision === 'APPROVE' ? 'ஒப்புதல்' : input.decision === 'RETURN' ? 'திருப்பி அனுப்புதல்' : 'நிராகரிப்பு'
       const prompt = `${STYLE}
 வட்டாட்சியர் சார்பாக விண்ணப்பதாரருக்கு ஒரு சுருக்கமான, மரியாதையான தமிழ்க் கடிதம் (5-7 வரிகள்) எழுதுங்கள்.
 முடிவு: ${kind}. விண்ணப்ப எண்: ${input.refNo}. நோக்கம்: ${input.purpose}.
