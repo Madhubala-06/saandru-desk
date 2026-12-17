@@ -2,7 +2,6 @@
 
 import { useActionState, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
-import clsx from 'clsx'
 import { AlertCircle, AlertTriangle, Check, CheckCircle2, FileInput, Send, Undo2, XCircle } from 'lucide-react'
 import { aiAssistAction } from '@/app/actions/ai'
 import { workflowAction, type ActionState } from '@/app/actions/workflow'
@@ -10,10 +9,16 @@ import type { FieldSummary, ReviewSuggestion } from '@/lib/ai/assist'
 import { DOCS, type DocCode } from '@/lib/documents'
 import { formatRupees } from '@/lib/format'
 import { incomeDifference } from '@/lib/income'
+import { cn } from '@/lib/utils'
 import { RECOMMENDATION_LABELS } from '@/lib/labels'
 import type { Recommendation, Status } from '@/lib/workflow'
 import { AiBox } from './ai-box'
-import { Alert, Bi, buttonStyles, Card, Field, inputStyles } from './ui'
+import { ConfirmSubmit } from './confirm-submit'
+import { Alert, Badge, Bi, Card, Field } from './ui'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { RadioGroup as RadioGroupRoot, RadioGroupItem } from './ui/radio-group'
+import { Textarea } from './ui/textarea'
 
 export type PanelApp = {
   id: string
@@ -31,11 +36,12 @@ export type PanelApp = {
 export function ActionPanel({ app }: { app: PanelApp }) {
   const [state, formAction] = useActionState<ActionState, FormData>(workflowAction, {})
   const [ai, setAi] = useState<{ text: string; source: string } | null>(null)
+  const formId = `action-form-${app.id}`
 
   const body = (() => {
     switch (app.status) {
       case 'DOC_CHECK':
-        return <ClerkDocCheck app={app} setAi={setAi} />
+        return <ClerkDocCheck app={app} setAi={setAi} formId={formId} resetKey={state} />
       case 'RETURNED':
         return <ClerkReturned app={app} />
       case 'FIELD_VERIFICATION':
@@ -43,7 +49,7 @@ export function ActionPanel({ app }: { app: PanelApp }) {
       case 'RI_REVIEW':
         return <RiReview app={app} setAi={setAi} />
       case 'TAHSILDAR_DECISION':
-        return <TahsildarDecision app={app} setAi={setAi} />
+        return <TahsildarDecision app={app} setAi={setAi} formId={formId} resetKey={state} />
       default:
         return null
     }
@@ -56,7 +62,7 @@ export function ActionPanel({ app }: { app: PanelApp }) {
           <Bi ta="இப்போது உங்கள் பணி" en="Your action on this application" />
         </h2>
       </div>
-      <form action={formAction} className="flex flex-col gap-5 p-4 sm:p-5">
+      <form id={formId} action={formAction} className="flex flex-col gap-5 p-4 sm:p-5">
         <input type="hidden" name="applicationId" value={app.id} />
         <input type="hidden" name="aiSuggestion" value={ai?.text ?? ''} />
         <input type="hidden" name="aiSource" value={ai?.source ?? ''} />
@@ -72,16 +78,15 @@ export function ActionPanel({ app }: { app: PanelApp }) {
 }
 
 type SetAi = (v: { text: string; source: string } | null) => void
+type Confirmable = { formId: string; resetKey: unknown }
 
 function SubmitButton({
   action,
-  className,
   icon,
   children,
   disabled,
 }: {
   action: string
-  className: string
   icon: ReactNode
   children: ReactNode
   disabled?: boolean
@@ -89,24 +94,16 @@ function SubmitButton({
   const { pending, data } = useFormStatus()
   const mine = pending && data?.get('action') === action
   return (
-    <button
-      type="submit"
-      name="action"
-      value={action}
-      className={clsx(className, 'w-full sm:w-auto')}
-      disabled={pending || disabled}
-    >
+    <Button type="submit" name="action" value={action} className="w-full sm:w-auto" disabled={pending || disabled}>
       {icon}
       {mine ? 'சேமிக்கிறது…' : children}
-    </button>
+    </Button>
   )
 }
 
-const textareaClass = clsx(inputStyles, 'min-h-28 leading-relaxed')
-
 // ---------- Step 1: clerk document check ----------
 
-function ClerkDocCheck({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
+function ClerkDocCheck({ app, setAi, formId, resetKey }: { app: PanelApp; setAi: SetAi } & Confirmable) {
   const [note, setNote] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const hasIssues = app.missingDocs > 0 || app.nameIssue === 'mismatch'
@@ -146,13 +143,7 @@ function ClerkDocCheck({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         useLabel="குறிப்பில் சேர்"
       />
       <Field label="குறிப்பு / விண்ணப்பதாரருக்கான செய்தி" en="Note or message to citizen (needed to return)" htmlFor="note">
-        <textarea
-          id="note"
-          name="note"
-          className={textareaClass}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <Textarea id="note" name="note" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       {hasIssues && (
         <label className="flex min-h-11 items-start gap-3 text-sm">
@@ -169,22 +160,32 @@ function ClerkDocCheck({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         </label>
       )}
       <ButtonRow>
-        <SubmitButton
-          action="FORWARD"
-          className={buttonStyles.primary}
-          icon={<Send size={18} aria-hidden />}
-          disabled={hasIssues && !confirmed}
-        >
+        <SubmitButton action="FORWARD" icon={<Send size={18} aria-hidden />} disabled={hasIssues && !confirmed}>
           கள ஆய்வுக்கு அனுப்பு <Small>Forward to VAO</Small>
         </SubmitButton>
-        <SubmitButton
+        <ConfirmSubmit
+          formId={formId}
           action="RETURN"
-          className={buttonStyles.warn}
+          resetKey={resetKey}
+          variant="warn"
           icon={<Undo2 size={18} aria-hidden />}
           disabled={!note.trim()}
+          label={
+            <>
+              திருப்பி அனுப்பு <Small>Return to citizen</Small>
+            </>
+          }
+          title={<Bi ta="விண்ணப்பதாரருக்குத் திருப்பி அனுப்பவா?" en="Return this application to the citizen?" />}
+          description={
+            <>
+              <p lang="ta">ஆவணங்கள் வரும் வரை 15 நாள் காலக்கெடு நிறுத்தி வைக்கப்படும்.</p>
+              <p className="text-xs">The 15-day clock pauses until the citizen brings the documents.</p>
+            </>
+          }
+          confirmLabel={<ButtonText ta="உறுதி செய்து திருப்பி அனுப்பு" en="Confirm return" />}
         >
-          திருப்பி அனுப்பு <Small>Return to citizen</Small>
-        </SubmitButton>
+          <DialogText label="விண்ணப்பதாரருக்கான செய்தி" en="Message to the citizen" text={note} />
+        </ConfirmSubmit>
       </ButtonRow>
     </>
   )
@@ -223,14 +224,10 @@ function ClerkReturned({ app }: { app: PanelApp }) {
         ))}
       </fieldset>
       <Field label="குறிப்பு (விருப்பம்)" en="Note (optional)" htmlFor="note">
-        <textarea id="note" name="note" className={clsx(inputStyles, 'min-h-20')} />
+        <Textarea id="note" name="note" className="min-h-20" />
       </Field>
       <ButtonRow>
-        <SubmitButton
-          action="DOCS_RECEIVED"
-          className={buttonStyles.primary}
-          icon={<FileInput size={18} aria-hidden />}
-        >
+        <SubmitButton action="DOCS_RECEIVED" icon={<FileInput size={18} aria-hidden />}>
           ஆவணங்கள் பெறப்பட்டன <Small>Documents received</Small>
         </SubmitButton>
       </ButtonRow>
@@ -258,11 +255,11 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         htmlFor="note"
         hint="கைபேசி விசைப்பலகையின் குரல் தட்டச்சையும் பயன்படுத்தலாம் · You can use voice typing on your phone keyboard."
       >
-        <textarea
+        <Textarea
           id="note"
           name="note"
           required
-          className={clsx(textareaClass, 'min-h-36')}
+          className="min-h-36"
           placeholder="எ.கா. மனைவி, இரண்டு மகன்கள். 2 ஏக்கர் நெல் சாகுபடி. ஆண்டு வருமானம் சுமார் ரூ.90,000."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -270,12 +267,11 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         />
       </Field>
       <Field label="கண்டறிந்த ஆண்டு வருமானம் (₹)" en="Observed yearly income" htmlFor="observedIncome">
-        <input
+        <Input
           id="observedIncome"
           name="observedIncome"
           inputMode="numeric"
           required
-          className={inputStyles}
           value={income}
           onChange={(e) => setIncome(e.target.value.replace(/[^\d,]/g, ''))}
           placeholder={`விண்ணப்பத்தில்: ${formatRupees(app.declaredIncome)}`}
@@ -306,21 +302,10 @@ function VaoFieldVerification({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         useLabel="சுருக்கத்தைச் சேர்"
       />
       <Field label="சுருக்கம் (திருத்தலாம்)" en="Summary for the RI (editable, optional)" htmlFor="finalText">
-        <textarea
-          id="finalText"
-          name="finalText"
-          className={textareaClass}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-        />
+        <Textarea id="finalText" name="finalText" value={summary} onChange={(e) => setSummary(e.target.value)} />
       </Field>
       <ButtonRow>
-        <SubmitButton
-          action="FORWARD"
-          className={buttonStyles.primary}
-          icon={<Send size={18} aria-hidden />}
-          disabled={!notes.trim() || !income}
-        >
+        <SubmitButton action="FORWARD" icon={<Send size={18} aria-hidden />} disabled={!notes.trim() || !income}>
           பரிசீலனைக்கு அனுப்பு <Small>Forward to RI</Small>
         </SubmitButton>
       </ButtonRow>
@@ -356,39 +341,27 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
       />
       <RadioGroup
         name="recommendation"
+        stack
         legend={{ ta: 'உங்கள் பரிந்துரை', en: 'Your recommendation' }}
         value={rec}
         onChange={(v) => setRec(v as Recommendation)}
         options={(['APPROVE', 'RETURN', 'REJECT'] as const).map((k) => ({ value: k, ...RECOMMENDATION_LABELS[k] }))}
       />
       <Field label="சான்றில் குறிப்பிட வேண்டிய ஆண்டு வருமானம் (₹)" en="Income to certify" htmlFor="certifiedIncome">
-        <input
+        <Input
           id="certifiedIncome"
           name="certifiedIncome"
           inputMode="numeric"
           required
-          className={inputStyles}
           value={certified}
           onChange={(e) => setCertified(e.target.value.replace(/[^\d,]/g, ''))}
         />
       </Field>
       <Field label="குறிப்புரை" en="Remarks for the Tahsildar" htmlFor="note">
-        <textarea
-          id="note"
-          name="note"
-          required
-          className={textareaClass}
-          value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
-        />
+        <Textarea id="note" name="note" required value={remarks} onChange={(e) => setRemarks(e.target.value)} />
       </Field>
       <ButtonRow>
-        <SubmitButton
-          action="FORWARD"
-          className={buttonStyles.primary}
-          icon={<Send size={18} aria-hidden />}
-          disabled={!rec || !remarks.trim()}
-        >
+        <SubmitButton action="FORWARD" icon={<Send size={18} aria-hidden />} disabled={!rec || !remarks.trim()}>
           வட்டாட்சியருக்கு அனுப்பு <Small>Forward to Tahsildar</Small>
         </SubmitButton>
       </ButtonRow>
@@ -398,18 +371,56 @@ function RiReview({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
 
 // ---------- Step 4: Tahsildar decision ----------
 
-function TahsildarDecision({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
+type Decision = 'APPROVE' | 'REJECT' | 'RETURN'
+
+const DECISIONS: Record<
+  Decision,
+  { ta: string; en: string; tone: 'green' | 'amber' | 'red'; variant: 'approve' | 'warn' | 'destructive' }
+> = {
+  APPROVE: { ta: 'ஒப்புதல்', en: 'Approve', tone: 'green', variant: 'approve' },
+  RETURN: { ta: 'திருப்பி அனுப்பு', en: 'Return for documents', tone: 'amber', variant: 'warn' },
+  REJECT: { ta: 'நிராகரி', en: 'Reject', tone: 'red', variant: 'destructive' },
+}
+
+const DECISION_BUTTON: Record<
+  Decision,
+  { icon: ReactNode; ta: string; en: string; confirmTa: string; confirmEn: string }
+> = {
+  APPROVE: {
+    icon: <Check size={18} aria-hidden />,
+    ta: 'ஒப்புதல் அளி',
+    en: 'Approve and issue',
+    confirmTa: 'உறுதி செய்து ஒப்புதல் அளி',
+    confirmEn: 'Confirm approval',
+  },
+  RETURN: {
+    icon: <Undo2 size={18} aria-hidden />,
+    ta: 'திருப்பி அனுப்பு',
+    en: 'Return',
+    confirmTa: 'உறுதி செய்து திருப்பி அனுப்பு',
+    confirmEn: 'Confirm return',
+  },
+  REJECT: {
+    icon: <XCircle size={18} aria-hidden />,
+    ta: 'நிராகரி',
+    en: 'Reject',
+    confirmTa: 'உறுதி செய்து நிராகரி',
+    confirmEn: 'Confirm rejection',
+  },
+}
+
+function TahsildarDecision({ app, setAi, formId, resetKey }: { app: PanelApp; setAi: SetAi } & Confirmable) {
   const initial = (['APPROVE', 'REJECT', 'RETURN'] as const).find((d) => d === app.riRecommendation) ?? 'APPROVE'
-  const [decision, setDecision] = useState<'APPROVE' | 'REJECT' | 'RETURN'>(initial)
+  const [decision, setDecision] = useState<Decision>(initial)
   const [reason, setReason] = useState('')
   const [letter, setLetter] = useState('')
   const [certified, setCertified] = useState(String(app.certifiedIncome ?? app.observedIncome ?? app.declaredIncome))
   const needsReason = decision !== 'APPROVE'
-  const options = [
-    { value: 'APPROVE', ta: 'ஒப்புதல்', en: 'Approve' },
-    { value: 'RETURN', ta: 'திருப்பி அனுப்பு', en: 'Return for documents' },
-    { value: 'REJECT', ta: 'நிராகரி', en: 'Reject' },
-  ]
+  const riRec = (['APPROVE', 'REJECT', 'RETURN'] as const).find((d) => d === app.riRecommendation)
+  const differsFromRi = riRec !== undefined && riRec !== decision
+  const btn = DECISION_BUTTON[decision]
+  const d = DECISIONS[decision]
+  const certifiedNumber = Number(certified.replace(/,/g, '')) || 0
   return (
     <>
       <StepIntro
@@ -421,31 +432,35 @@ function TahsildarDecision({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         legend={{ ta: 'உங்கள் முடிவு', en: 'Your decision' }}
         value={decision}
         onChange={(v) => {
-          setDecision(v as typeof decision)
+          setDecision(v as Decision)
           setLetter('')
           setAi(null)
         }}
-        options={options}
+        options={(Object.keys(DECISIONS) as Decision[]).map((k) => ({
+          value: k,
+          ta: DECISIONS[k].ta,
+          en: DECISIONS[k].en,
+          hint: riRec === k ? 'RI பரிந்துரை · RI recommended' : undefined,
+        }))}
       />
       {needsReason ? (
         <Field label="காரணம்" en="Reason (shown to the applicant)" htmlFor="note">
-          <textarea
+          <Textarea
             id="note"
             name="note"
             required
-            className={clsx(inputStyles, 'min-h-20')}
+            className="min-h-20"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
         </Field>
       ) : (
         <Field label="சான்றில் ஆண்டு வருமானம் (₹)" en="Yearly income on the certificate" htmlFor="certifiedIncome">
-          <input
+          <Input
             id="certifiedIncome"
             name="certifiedIncome"
             inputMode="numeric"
             required
-            className={inputStyles}
             value={certified}
             onChange={(e) => setCertified(e.target.value.replace(/[^\d,]/g, ''))}
           />
@@ -462,7 +477,7 @@ function TahsildarDecision({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
             step: 'letter',
             decision,
             reason,
-            certifiedIncome: Number(certified.replace(/,/g, '')) || 0,
+            certifiedIncome: certifiedNumber,
           })
         }
         onUse={(r) => {
@@ -472,47 +487,70 @@ function TahsildarDecision({ app, setAi }: { app: PanelApp; setAi: SetAi }) {
         useLabel="கடிதத்தில் சேர்"
       />
       <Field label="விண்ணப்பதாரருக்கான கடிதம்" en="Letter to applicant (editable)" htmlFor="finalText">
-        <textarea
+        <Textarea
           id="finalText"
           name="finalText"
           required
-          className={clsx(textareaClass, 'min-h-44')}
+          className="min-h-44"
           value={letter}
           onChange={(e) => setLetter(e.target.value)}
           lang="ta"
         />
       </Field>
       <ButtonRow>
-        {decision === 'APPROVE' && (
-          <SubmitButton
-            action="APPROVE"
-            className={buttonStyles.approve}
-            icon={<Check size={18} aria-hidden />}
-            disabled={!letter.trim()}
-          >
-            ஒப்புதல் அளி <Small>Approve and issue</Small>
-          </SubmitButton>
-        )}
-        {decision === 'RETURN' && (
-          <SubmitButton
-            action="RETURN"
-            className={buttonStyles.warn}
-            icon={<Undo2 size={18} aria-hidden />}
-            disabled={!letter.trim() || !reason.trim()}
-          >
-            திருப்பி அனுப்பு <Small>Return</Small>
-          </SubmitButton>
-        )}
-        {decision === 'REJECT' && (
-          <SubmitButton
-            action="REJECT"
-            className={buttonStyles.danger}
-            icon={<XCircle size={18} aria-hidden />}
-            disabled={!letter.trim() || !reason.trim()}
-          >
-            நிராகரி <Small>Reject</Small>
-          </SubmitButton>
-        )}
+        <ConfirmSubmit
+          formId={formId}
+          action={decision}
+          resetKey={resetKey}
+          variant={d.variant}
+          icon={btn.icon}
+          disabled={!letter.trim() || (needsReason ? !reason.trim() : !certifiedNumber)}
+          label={
+            <>
+              {btn.ta} <Small>{btn.en}</Small>
+            </>
+          }
+          title={<Bi ta="முடிவை உறுதி செய்யவும்" en="Confirm your decision" />}
+          description={
+            decision === 'RETURN' ? (
+              <>
+                <p lang="ta">கோப்பு ஆவணங்களுக்காக எழுத்தருக்குத் திரும்பும்.</p>
+                <p className="text-xs">The file goes back to the clerk to collect documents from the citizen.</p>
+              </>
+            ) : (
+              <>
+                <p lang="ta">இது இறுதி முடிவு. பின்னர் மாற்ற முடியாது.</p>
+                <p className="text-xs">This is the final decision and cannot be changed later.</p>
+              </>
+            )
+          }
+          confirmLabel={<ButtonText ta={btn.confirmTa} en={btn.confirmEn} />}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-muted">முடிவு · Decision</span>
+            <Badge tone={d.tone} className="text-sm">
+              <span lang="ta">{d.ta}</span> · {d.en}
+            </Badge>
+            {decision === 'APPROVE' && (
+              <span>
+                <span lang="ta">சான்றில் வருமானம்</span>: <strong>{formatRupees(certifiedNumber)}</strong>
+              </span>
+            )}
+          </div>
+          {differsFromRi && (
+            <Alert tone="amber" icon={<AlertTriangle size={18} aria-hidden />}>
+              <p lang="ta">
+                வருவாய் ஆய்வாளர் பரிந்துரை: <strong>{RECOMMENDATION_LABELS[riRec].ta}</strong>. உங்கள் முடிவு வேறுபடுகிறது.
+              </p>
+              <p className="text-xs">
+                Your decision differs from the RI&apos;s recommendation ({DECISIONS[riRec].en}). This is allowed: you
+                decide. Make sure the reason is clear in the letter.
+              </p>
+            </Alert>
+          )}
+          {needsReason && <DialogText label="காரணம்" en="Reason" text={reason} />}
+          <DialogText label="விண்ணப்பதாரருக்கான கடிதம்" en="Letter to applicant" text={letter} tall />
+        </ConfirmSubmit>
       </ButtonRow>
     </>
   )
@@ -529,6 +567,16 @@ function StepIntro({ ta, en }: { ta: string; en: string }) {
   )
 }
 
+// Tamil and English both visible on every screen size (used inside confirm dialogs).
+function ButtonText({ ta, en }: { ta: string; en: string }) {
+  return (
+    <span className="flex flex-col items-center leading-tight">
+      <span lang="ta">{ta}</span>
+      <span className="text-xs font-normal opacity-80">{en}</span>
+    </span>
+  )
+}
+
 function Small({ children }: { children: ReactNode }) {
   return <span className="hidden text-xs font-normal opacity-80 sm:inline">· {children}</span>
 }
@@ -537,46 +585,79 @@ function ButtonRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap">{children}</div>
 }
 
+// Large card-style radio options (shadcn/ui RadioGroup on Radix). The whole card is the label,
+// so the touch target is the full card, and arrow keys move between options.
 function RadioGroup({
   name,
   legend,
   value,
   onChange,
   options,
+  stack = false,
 }: {
   name: string
   legend: { ta: string; en: string }
   value: string
   onChange: (v: string) => void
-  options: { value: string; ta: string; en: string }[]
+  options: { value: string; ta: string; en: string; hint?: string }[]
+  stack?: boolean
 }) {
+  const legendId = `${name}-legend`
   return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold">
+    <div>
+      <p id={legendId} className="mb-2 text-sm font-semibold">
         <Bi ta={legend.ta} en={legend.en} inline />
-      </legend>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {options.map((o) => (
-          <label
-            key={o.value}
-            className={clsx(
-              'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2',
-              value === o.value ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-500' : 'border-line hover:bg-gray-50',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={o.value}
-              checked={value === o.value}
-              onChange={() => onChange(o.value)}
-              className="size-5 accent-brand-700"
-            />
-            <Bi ta={o.ta} en={o.en} />
-          </label>
-        ))}
-      </div>
-    </fieldset>
+      </p>
+      <RadioGroupRoot
+        name={name}
+        value={value}
+        onValueChange={onChange}
+        aria-labelledby={legendId}
+        className={cn('grid grid-cols-1 gap-2', !stack && 'sm:grid-cols-3')}
+      >
+        {options.map((o) => {
+          const id = `${name}-${o.value}`
+          return (
+            <label
+              key={o.value}
+              htmlFor={id}
+              className={cn(
+                'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 transition-colors',
+                value === o.value
+                  ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-500'
+                  : 'border-line bg-white hover:bg-gray-50',
+              )}
+            >
+              <RadioGroupItem id={id} value={o.value} />
+              <span className="flex min-w-0 flex-col">
+                <Bi ta={o.ta} en={o.en} />
+                {o.hint && <span className="mt-0.5 text-[11px] font-medium text-brand-700">{o.hint}</span>}
+              </span>
+            </label>
+          )
+        })}
+      </RadioGroupRoot>
+    </div>
+  )
+}
+
+// Read-only copy of what the officer typed, shown inside a confirm dialog.
+function DialogText({ label, en, text, tall = false }: { label: string; en: string; text: string; tall?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-xs font-semibold text-muted">
+        <span lang="ta">{label}</span> · {en}
+      </p>
+      <p
+        className={cn(
+          'overflow-y-auto rounded-lg border border-line bg-surface p-3 break-words whitespace-pre-wrap',
+          tall ? 'max-h-56' : 'max-h-32',
+        )}
+        lang="ta"
+      >
+        {text}
+      </p>
+    </div>
   )
 }
 
