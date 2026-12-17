@@ -1,26 +1,27 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { LogOut } from 'lucide-react'
 import { logoutAction } from '@/app/actions/auth'
-import { requireUser } from '@/lib/auth'
-import { translator } from '@/lib/i18n'
+import { requireUser, withUserRole } from '@/lib/auth'
+import { personName } from '@/lib/data-en'
+import { translator, type Lang } from '@/lib/i18n'
 import { ROLE_LABELS } from '@/lib/labels'
 import { getLang } from '@/lib/lang'
 import { getQueueCount } from '@/lib/queries'
-import { CommandPalette, SearchButton } from './command-palette'
-import { LangProvider } from './lang-provider'
+import { LazyCommandPalette, SearchButton } from './command-palette-trigger'
+import { LangProvider, PendingContent } from './lang-provider'
 import { LanguageToggle } from './language-toggle'
 import { MobileTabs, SidebarNav, type NavItem } from './nav-links'
+import { Skeleton } from './ui/skeleton'
 
 // Desktop: slim left sidebar. Phones: compact top bar and a bottom tab bar.
+//
+// The frame only needs the language cookie, so it renders at once and the page starts loading
+// in parallel. The parts that need the user (navigation with the queue count, name and role)
+// stream in their own Suspense boundaries.
 export async function AppShell({ children }: { children: ReactNode }) {
-  const [user, lang] = await Promise.all([requireUser(), getLang()])
-  const count = await getQueueCount(user.role)
+  const lang = await getLang()
   const { t } = translator(lang)
-  const items: NavItem[] = [{ href: '/', label: t('nav.queue'), short: t('nav.queue'), icon: 'queue', count }]
-  if (user.role === 'TAHSILDAR')
-    items.push({ href: '/applications', label: t('nav.all'), short: t('nav.allShort'), icon: 'all' })
-  const role = ROLE_LABELS[user.role][lang]
 
   return (
     <LangProvider lang={lang}>
@@ -37,17 +38,16 @@ export async function AppShell({ children }: { children: ReactNode }) {
             <Wordmark />
           </div>
           <div className="px-3">
-            <SearchButton label={t('nav.search')} variant="sidebar" />
+            <SearchButton label={t('nav.search')} />
           </div>
-          <SidebarNav items={items} label={t('shell.nav')} className="mt-4 px-3" />
+          <Suspense fallback={<NavSkeleton />}>
+            <ShellNav lang={lang} variant="sidebar" />
+          </Suspense>
           <div className="mt-auto flex flex-col gap-3 border-t border-line px-5 py-4">
-            <div className="min-w-0 leading-snug">
-              <div className="truncate text-sm font-medium" lang="ta">
-                {user.name}
-              </div>
-              <div className="truncate text-xs text-muted">{role}</div>
-            </div>
-            <LanguageToggle lang={lang} label={t('shell.language')} />
+            <Suspense fallback={<UserSkeleton />}>
+              <ShellUser lang={lang} />
+            </Suspense>
+            <LanguageToggle label={t('shell.language')} />
             <form action={logoutAction}>
               <button
                 type="submit"
@@ -62,7 +62,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
 
         <header className="sticky top-0 z-30 flex h-13 items-center gap-2 border-b border-line bg-white/95 px-4 backdrop-blur lg:hidden">
           <Wordmark />
-          <LanguageToggle lang={lang} label={t('shell.language')} className="ml-auto shrink-0" />
+          <LanguageToggle label={t('shell.language')} className="ml-auto shrink-0" />
           <form action={logoutAction} className="shrink-0">
             <button
               type="submit"
@@ -76,13 +76,61 @@ export async function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main id="main" className="px-4 pt-5 pb-24 sm:px-6 lg:px-10 lg:pt-8 lg:pb-12">
-          <div className="max-w-[1160px]">{children}</div>
+          <PendingContent className="max-w-[1160px]">{children}</PendingContent>
         </main>
 
-        <MobileTabs items={items} label={t('shell.nav')} searchLabel={t('nav.search')} />
-        <CommandPalette showAll={user.role === 'TAHSILDAR'} />
+        <Suspense fallback={null}>
+          <ShellNav lang={lang} variant="mobile" />
+        </Suspense>
       </div>
     </LangProvider>
+  )
+}
+
+// The queue count runs at the same time as the user lookup (see withUserRole).
+async function ShellNav({ lang, variant }: { lang: Lang; variant: 'sidebar' | 'mobile' }) {
+  const [user, count] = await withUserRole(getQueueCount)
+  const { t } = translator(lang)
+  const items: NavItem[] = [{ href: '/', label: t('nav.queue'), short: t('nav.queue'), icon: 'queue', count }]
+  if (user.role === 'TAHSILDAR')
+    items.push({ href: '/applications', label: t('nav.all'), short: t('nav.allShort'), icon: 'all' })
+  if (variant === 'mobile')
+    return (
+      <>
+        <MobileTabs items={items} label={t('shell.nav')} searchLabel={t('nav.search')} />
+        <LazyCommandPalette showAll={user.role === 'TAHSILDAR'} />
+      </>
+    )
+  return <SidebarNav items={items} label={t('shell.nav')} className="mt-4 px-3" />
+}
+
+async function ShellUser({ lang }: { lang: Lang }) {
+  const user = await requireUser()
+  const name = personName(user.name, user.nameEn, lang)
+  return (
+    <div className="min-w-0 leading-snug">
+      <div className="truncate text-sm font-medium" lang={name.primaryLang}>
+        {name.primary}
+      </div>
+      <div className="truncate text-xs text-muted">{ROLE_LABELS[user.role][lang]}</div>
+    </div>
+  )
+}
+
+function NavSkeleton() {
+  return (
+    <div className="mt-4 flex flex-col gap-2 px-5" aria-hidden>
+      <Skeleton className="h-4 w-32" />
+    </div>
+  )
+}
+
+function UserSkeleton() {
+  return (
+    <div className="flex flex-col gap-1.5" aria-hidden>
+      <Skeleton className="h-4 w-28" />
+      <Skeleton className="h-3 w-20" />
+    </div>
   )
 }
 

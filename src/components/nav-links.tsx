@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Files, Inbox, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { openCommandPalette } from './command-palette'
+import { openCommandPalette } from './command-palette-trigger'
 
 export type NavItem = { href: string; label: string; short: string; icon: 'queue' | 'all'; count?: number }
 

@@ -1,27 +1,23 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Files, Inbox, Search } from 'lucide-react'
+import { Files, Inbox } from 'lucide-react'
 import { paletteItemsAction } from '@/app/actions/search'
 import { STATUS_LABELS } from '@/lib/labels'
 import type { PaletteItem } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { OPEN_PALETTE_EVENT as OPEN_EVENT } from './command-palette-trigger'
 import { useT } from './lang-provider'
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command'
 
-const OPEN_EVENT = 'saandru:open-palette'
-
-export function openCommandPalette() {
-  window.dispatchEvent(new Event(OPEN_EVENT))
-}
-
 // Ctrl/Cmd+K: search applications by name or reference number and jump to them. The list is
 // fetched once per page load through a server action that applies the role's scope.
-export function CommandPalette({ showAll }: { showAll: boolean }) {
+// Loaded on demand by LazyCommandPalette (command-palette-trigger.tsx), which mounts it open.
+export function CommandPalette({ showAll, initiallyOpen = false }: { showAll: boolean; initiallyOpen?: boolean }) {
   const { t, lang } = useT()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const [items, setItems] = useState<PaletteItem[] | null>(null)
   const [error, setError] = useState(false)
 
@@ -31,6 +27,14 @@ export function CommandPalette({ showAll }: { showAll: boolean }) {
       .then(setItems)
       .catch(() => setError(true))
   }, [])
+
+  // First mount comes from a request to open: fetch the list straight away.
+  useEffect(() => {
+    if (!initiallyOpen) return
+    paletteItemsAction()
+      .then(setItems)
+      .catch(() => setError(true))
+  }, [initiallyOpen])
 
   const show = useCallback(() => {
     setOpen(true)
@@ -104,8 +108,19 @@ export function CommandPalette({ showAll }: { showAll: boolean }) {
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1 truncate">
-                  <span lang="ta">{a.applicantNameTa}</span>{' '}
-                  <span className="text-[13px] text-muted">{a.applicantName}</span>
+                  {lang === 'en' ? (
+                    <>
+                      <span>{a.applicantName}</span>{' '}
+                      <span className="text-[13px] text-muted" lang="ta">
+                        {a.applicantNameTa}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span lang="ta">{a.applicantNameTa}</span>{' '}
+                      <span className="text-[13px] text-muted">{a.applicantName}</span>
+                    </>
+                  )}
                 </span>
                 <span className="hidden text-xs text-muted sm:inline">{STATUS_LABELS[a.status][lang]}</span>
                 <span className="font-mono text-[11px] text-muted">{a.refNo.split('/').pop()}</span>
@@ -115,25 +130,5 @@ export function CommandPalette({ showAll }: { showAll: boolean }) {
         )}
       </CommandList>
     </CommandDialog>
-  )
-}
-
-export function SearchButton({ label, variant }: { label: string; variant: 'sidebar' }) {
-  const mac = useSyncExternalStore(
-    () => () => {},
-    () => /Mac|iPhone|iPad/.test(navigator.platform),
-    () => true,
-  )
-  return (
-    <button
-      type="button"
-      onClick={openCommandPalette}
-      data-variant={variant}
-      className="flex min-h-8 w-full items-center gap-2 rounded-md border border-line bg-white px-2 text-sm text-muted hover:text-ink"
-    >
-      <Search size={14} aria-hidden />
-      <span className="flex-1 text-left">{label}</span>
-      <kbd className="font-sans text-[11px] text-zinc-400">{mac ? '⌘K' : 'Ctrl K'}</kbd>
-    </button>
   )
 }

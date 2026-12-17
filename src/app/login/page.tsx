@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { LangProvider } from '@/components/lang-provider'
+import { LangProvider, PendingContent } from '@/components/lang-provider'
 import { LanguageToggle } from '@/components/language-toggle'
 import { getCurrentUser } from '@/lib/auth'
 import { translator } from '@/lib/i18n'
@@ -30,14 +30,14 @@ async function Login() {
             </span>
             <span className="font-mono text-[10px] text-muted">REV-103</span>
           </span>
-          <LanguageToggle lang={lang} label={t('shell.language')} />
+          <LanguageToggle label={t('shell.language')} />
         </div>
         <div className="flex flex-1 items-start px-5 pt-6 pb-12 sm:px-8 lg:items-center lg:pt-0">
-          <div className="mx-auto w-full max-w-4xl">
+          <PendingContent className="mx-auto w-full max-w-4xl">
             <h1 className="text-2xl font-semibold">{t('shell.product')}</h1>
             <p className="mt-1 max-w-md text-sm text-muted">{t('login.tagline')}</p>
             <LoginForm />
-          </div>
+          </PendingContent>
         </div>
         <p className="px-5 pb-6 text-xs text-muted sm:px-8">{t('login.footer')}</p>
       </main>

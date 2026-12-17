@@ -1,39 +1,23 @@
+'use client'
+
 import { setLanguageAction } from '@/app/actions/lang'
 import type { Lang } from '@/lib/i18n'
-import { cn } from '@/lib/utils'
+import { useLangSwitch } from './lang-provider'
+import { RubberSegment } from './react-bits/rubber-segment'
 
-const OPTIONS: { value: Lang; label: string }[] = [
-  { value: 'ta', label: 'தமிழ்' },
-  { value: 'en', label: 'English' },
+const OPTIONS = [
+  { value: 'ta', label: 'தமிழ்', lang: 'ta' },
+  { value: 'en', label: 'English', lang: 'en' },
 ]
 
-// Two-option segmented control. Each option is a submit button of a tiny form, so it works
-// without JavaScript and the server re-renders the page in the chosen language.
-export function LanguageToggle({ lang, label, className }: { lang: Lang; label: string; className?: string }) {
+// Two-option segmented control. The thumb moves on click and the page re-renders in the chosen
+// language without a full reload (see LangProvider). Inside a form with a server action, so it
+// still works without JavaScript.
+export function LanguageToggle({ label, className }: { label: string; className?: string }) {
+  const { shown, switchTo } = useLangSwitch()
   return (
     <form action={setLanguageAction} className={className}>
-      <div
-        role="group"
-        aria-label={label}
-        className="inline-flex rounded-md border border-line bg-white p-0.5 text-[13px]"
-      >
-        {OPTIONS.map((o) => (
-          <button
-            key={o.value}
-            type="submit"
-            name="lang"
-            value={o.value}
-            lang={o.value}
-            aria-pressed={lang === o.value}
-            className={cn(
-              'min-h-9 rounded-sm px-2.5 font-medium sm:min-h-7',
-              lang === o.value ? 'bg-zinc-900 text-white' : 'text-muted hover:text-ink',
-            )}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <RubberSegment items={OPTIONS} value={shown} onSelect={(v) => switchTo(v as Lang)} name="lang" label={label} />
     </form>
   )
 }

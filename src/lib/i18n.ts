@@ -1,7 +1,8 @@
 // UI language: Tamil (default) or English. The choice lives in the `saandru_lang` cookie so the
-// server renders the right language on the first request. Only UI strings are translated: data
-// (names, villages, notes) stays as entered, and AI output is always Tamil because it is meant
-// for citizens and officers.
+// server renders the right language on the first request. UI strings live here; application data
+// with an English version (names, village, taluk, purpose) is picked in src/lib/data-en.ts.
+// Free text typed by officers and AI output stay Tamil, because they are meant for citizens and
+// officers; English mode labels them "In Tamil".
 //
 // Keys ending in `.one` / `.other` are plural forms, read with `tn(key, count)`.
 
@@ -113,6 +114,25 @@ const ta = {
   'hist.asIs': 'பரிந்துரை மாற்றமின்றி ஏற்கப்பட்டது',
   'hist.suggestion': 'பரிந்துரை',
   'hist.final': 'இறுதி உரை',
+  'hist.diffTitle': 'AI பரிந்துரை → இறுதி உரை',
+  'hist.diffRemoved': 'நீக்கியது',
+  'hist.diffAdded': 'சேர்த்தது',
+  'data.inTamil': 'தமிழில்',
+  'ai.tamilNote': 'பரிந்துரை தமிழில் இருக்கும் (விண்ணப்பதாரருக்கும் அலுவலர்களுக்கும்).',
+  'ai.working': 'பரிந்துரை தயாராகிறது',
+  'ai.doneIn': 'தயார்',
+  'ai.failedAfter': 'தோல்வி',
+  'hold.hint': 'அழுத்திப் பிடிக்கவும் · Hold to confirm',
+  'hold.sr': '1 வினாடி அழுத்திப் பிடித்தால் உறுதியாகும். Enter அல்லது Space விசையையும் அழுத்திப் பிடிக்கலாம்.',
+  'hold.fallback': 'பிடிக்க முடியவில்லையா? ஒருமுறை அழுத்தி உறுதிசெய்',
+  'hold.done': 'உறுதிசெய்யப்பட்டது',
+  'tah.letterChanges': 'AI கடிதத்திலிருந்து நீங்கள் செய்த மாற்றங்கள்',
+  'voice.start': 'குரல் மூலம் தட்டச்சு (தமிழ்)',
+  'voice.stop': 'பதிவை நிறுத்து',
+  'voice.listening': 'கேட்கிறது… பேசவும்',
+  'voice.denied': 'மைக்ரோஃபோன் அனுமதி இல்லை',
+  'voice.error': 'குரலைப் புரிந்துகொள்ள முடியவில்லை. மீண்டும் முயலவும்.',
+  'shell.switching': 'மொழி மாறுகிறது…',
   'diff.ok': 'அறிவித்த வருமானத்துடன் ஒத்துப்போகிறது ({p}% வேறுபாடு).',
   'diff.higher': 'கண்டறிந்த வருமானம் {obs}, அறிவித்ததை ({dec}) விட {p}% அதிகம்.',
   'diff.lower': 'கண்டறிந்த வருமானம் {obs}, அறிவித்ததை ({dec}) விட {p}% குறைவு.',
@@ -346,6 +366,25 @@ const en: Record<MessageKey, string> = {
   'hist.asIs': 'Suggestion accepted as is',
   'hist.suggestion': 'Suggestion',
   'hist.final': 'Final text',
+  'hist.diffTitle': 'AI suggestion → final',
+  'hist.diffRemoved': 'removed',
+  'hist.diffAdded': 'added',
+  'data.inTamil': 'In Tamil',
+  'ai.tamilNote': 'Suggestions are written in Tamil, for the applicant and officers.',
+  'ai.working': 'Writing suggestion',
+  'ai.doneIn': 'Ready',
+  'ai.failedAfter': 'Failed',
+  'hold.hint': 'அழுத்திப் பிடிக்கவும் · Hold to confirm',
+  'hold.sr': 'Press and hold for 1 second to confirm. You can also hold Enter or Space.',
+  'hold.fallback': "Can't hold? Confirm with one press",
+  'hold.done': 'Confirmed',
+  'tah.letterChanges': 'Your changes to the AI letter',
+  'voice.start': 'Dictate in Tamil',
+  'voice.stop': 'Stop dictation',
+  'voice.listening': 'Listening… speak in Tamil',
+  'voice.denied': 'Microphone permission denied',
+  'voice.error': 'Could not understand. Try again.',
+  'shell.switching': 'Switching language…',
   'diff.ok': 'Matches the declared income ({p}% difference).',
   'diff.higher': 'Observed income {obs} is {p}% higher than declared ({dec}).',
   'diff.lower': 'Observed income {obs} is {p}% lower than declared ({dec}).',
