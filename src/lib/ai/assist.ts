@@ -278,7 +278,7 @@ export async function letterAssist(input: LetterInput, applicantNameTa: string):
         input.decision === 'APPROVE' ? 'ஒப்புதல்' : input.decision === 'RETURN' ? 'திருப்பி அனுப்புதல்' : 'நிராகரிப்பு'
       const prompt = `${STYLE}
 வட்டாட்சியர் சார்பாக விண்ணப்பதாரருக்கு ஒரு சுருக்கமான, மரியாதையான தமிழ்க் கடிதம் (5-7 வரிகள்) எழுதுங்கள்.
-முடிவு: ${kind}. விண்ணப்ப எண்: ${input.refNo}. நோக்கம்: ${input.purpose}.
+முடிவு: ${kind}. விண்ணப்ப எண்: ${input.refNo}. இது வருமானச் சான்றிதழ் (REV-103) விண்ணப்பம். சான்றிதழ் தேவைப்படும் நோக்கம்: ${input.purpose} (இது விண்ணப்பத்தின் வகை அல்ல; கடிதத்தில் "வருமானச் சான்றிதழ் விண்ணப்பம்" என்றே குறிப்பிடவும்).
 ${input.decision === 'APPROVE' ? `சரிபார்க்கப்பட்ட ஆண்டு வருமானம்: ${rupees(input.certifiedIncome)}. சான்றிதழை இ-சேவையில் பதிவிறக்கலாம் எனக் குறிப்பிடவும்.` : `காரணம்: ${input.reason}. அடுத்து என்ன செய்யலாம் எனக் குறிப்பிடவும்.`}
 விண்ணப்பதாரர் பெயருக்குப் பதிலாக ${NAME_PLACEHOLDER} என்று மட்டும் எழுதுங்கள். "அன்புள்ள ${NAME_PLACEHOLDER}," எனத் தொடங்கி "வட்டாட்சியர், பாளையங்கோட்டை வட்டம்." என முடிக்கவும்.`
       return { source: 'gemini', text: await callGemini(prompt) }
