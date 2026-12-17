@@ -248,6 +248,9 @@ JSON மட்டும்: {"recommendation": "APPROVE" | "REJECT" | "RETURN", 
 
 // ---------- Step 4: letter to the applicant ----------
 
+// The officer's reason as one sentence ending in a full stop (no ".." when they typed one).
+const sentence = (reason: string) => `${reason.trim().replace(/[.।\s]+$/u, '') || '[காரணம்]'}.`
+
 export type LetterInput = {
   decision: 'APPROVE' | 'REJECT' | 'RETURN'
   refNo: string
@@ -264,9 +267,9 @@ export function letterRules(input: LetterInput): AiResult {
   if (input.decision === 'APPROVE') {
     body = `தங்கள் குடும்பத்தின் ஆண்டு வருமானம் ${rupees(input.certifiedIncome)} எனச் சரிபார்க்கப்பட்டு வருமானச் சான்றிதழ் வழங்கப்பட்டுள்ளது. ${input.purpose} நோக்கத்திற்காக இ-சேவை இணையதளத்தில் சான்றிதழைப் பதிவிறக்கம் செய்யலாம்.`
   } else if (input.decision === 'RETURN') {
-    body = `கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் திருப்பி அனுப்பப்படுகிறது: ${input.reason || '[காரணம்]'}. தேவையான ஆவணங்களை இ-சேவை மையத்தில் சமர்ப்பித்தால் விண்ணப்பம் மீண்டும் பரிசீலிக்கப்படும்.`
+    body = `கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் திருப்பி அனுப்பப்படுகிறது: ${sentence(input.reason)} தேவையான ஆவணங்களை இ-சேவை மையத்தில் சமர்ப்பித்தால் விண்ணப்பம் மீண்டும் பரிசீலிக்கப்படும்.`
   } else {
-    body = `கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் நிராகரிக்கப்படுகிறது: ${input.reason || '[காரணம்]'}. இதில் மறுப்பு இருப்பின் வட்டாட்சியர் அலுவலகத்தை அணுகலாம்.`
+    body = `கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் நிராகரிக்கப்படுகிறது: ${sentence(input.reason)} இதில் மறுப்பு இருப்பின் வட்டாட்சியர் அலுவலகத்தை அணுகலாம்.`
   }
   return { source: 'rules', text: `${head}\n${body}\n\nவட்டாட்சியர்,\nபாளையங்கோட்டை வட்டம்.` }
 }

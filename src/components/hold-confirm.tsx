@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { useT } from './lang-provider'
 import { HoldButton, type HoldTone } from './react-bits/hold-button'
@@ -26,6 +26,12 @@ export function HoldConfirm({
   const { pending } = useFormStatus()
   const submitter = useRef<HTMLButtonElement>(null)
   const [plain, setPlain] = useState(false)
+  const plainButton = useRef<HTMLButtonElement>(null)
+
+  // The link that switched modes disappears, so keep keyboard focus on the new button.
+  useEffect(() => {
+    if (plain) plainButton.current?.focus()
+  }, [plain])
 
   function submit() {
     const form = document.getElementById(formId) as HTMLFormElement | null
@@ -51,6 +57,7 @@ export function HoldConfirm({
       <button ref={submitter} type="submit" form={formId} name="action" value={action} hidden tabIndex={-1} />
       {plain ? (
         <Button
+          ref={plainButton}
           type="submit"
           form={formId}
           name="action"
