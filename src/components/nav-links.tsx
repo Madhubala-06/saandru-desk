@@ -15,7 +15,8 @@ export function NavLinks({
   return (
     <nav aria-label="முதன்மை (main)" className={clsx('flex items-center gap-1', className)}>
       {links.map((l) => {
-        const active = l.href === '/' ? pathname === '/' : pathname.startsWith(l.href)
+        // Exact match only: /applications/[id] is a single file, not the "All" list.
+        const active = pathname === l.href
         return (
           <Link
             key={l.href}
