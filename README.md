@@ -122,20 +122,30 @@ Several of these already show on the Tahsildar's office view, computed live from
   rule-based output otherwise, always reporting which source was used. Unit tests cover the fallback and the failure path.
 - **Simple, safe login.** Email and password with bcrypt, and a signed (HS256 JWT via `jose`), httpOnly, SameSite cookie.
   No third-party auth needed for a closed staff tool.
-- **Tamil-first UI.** Every label is Tamil with small English helper text. Noto Sans Tamil via `next/font`, with a slightly
-  taller line height for Tamil script. Large touch targets (48px buttons), mobile-first layout for VAOs on phones, visible
-  focus outlines, labelled form fields, skip link, and loading / empty / error states.
+- **Tamil-first UI, one language at a time.** Tamil is the default; a தமிழ் / English toggle (sidebar, phone top bar
+  and login page) stores the choice in a `saandru_lang` cookie, so the server renders the right language on the first
+  request and the setting survives logout. Labels come from one dictionary, [`src/lib/i18n.ts`](src/lib/i18n.ts)
+  (a unit test checks both languages have the same keys and placeholders). Data such as names and villages stays as
+  entered, and AI output is always Tamil because it goes to citizens and officers. `lang` attributes follow the chosen
+  language, with `lang="ta"` kept on Tamil data.
+- **Calm, dense, tool-like layout.** Left sidebar on desktop, top bar and bottom tabs on phones (44px+ targets). Queues are
+  dense lists with hairline dividers, a 15-segment meter for the 15-day limit, and `?view=` filters (All, Overdue, Due
+  soon, Returned) applied on the server. The application page is the file on the left and one sticky action panel on the
+  right. Neutral greys, one accent colour (deep petrol) for primary actions, focus and the active nav item; red, amber and
+  green only carry meaning. Inter for Latin text, Noto Sans Tamil for Tamil body text and Anek Tamil for headings, all via
+  `next/font`.
+- **Command palette.** Ctrl/Cmd+K (or Search in the sidebar / bottom tabs) opens a shadcn `Command` dialog to find an
+  application by name or reference number and jump to it. The list comes from a server action that applies the role's
+  scope on the server: the Tahsildar can search every file, other roles only their own queue. In lists, j / k (or arrow
+  keys) move between rows and Enter opens one.
 - **shadcn/ui on Radix for the interactive parts.** Select, combobox (Popover + Command), RadioGroup, AlertDialog,
   Tabs, Tooltip and Sonner toasts come from [shadcn/ui](https://ui.shadcn.com) (MIT, built on Radix primitives), so
   keyboard use, focus trapping and screen-reader roles are handled by tested components instead of hand-written ones.
   The files live in `src/components/ui/` and are owned by the project; their theme tokens in `globals.css` map onto the
-  existing brand colours, with no dark mode, gradients or heavy effects. Final actions (Tahsildar decision, clerk return)
+  single accent colour, with no dark mode, gradients or heavy effects. Final actions (Tahsildar decision, clerk return)
   ask for confirmation in a dialog that repeats the decision, reason and letter, and warns when the Tahsildar differs from
-  the RI's recommendation. On phones the application page uses tabs (Action, Details, Documents, History).
-- **React Bits CountUp for the queue numbers.** The stat cards count up once using the free
-  [React Bits](https://reactbits.dev) `CountUp` component (MIT + Commons Clause, by David Haz,
-  [github.com/DavidHDev/react-bits](https://github.com/DavidHDev/react-bits)), which uses `motion`. The server HTML has
-  the final number, and anyone with "reduce motion" turned on sees it straight away.
+  the RI's recommendation. AI suggestions look like a code-review suggestion (Use / Edit / Dismiss) and never submit
+  anything themselves. On phones the application page uses underline tabs (Action, Details, Documents, History).
 - **Privacy.** Only the last 4 digits of Aadhaar and phone are stored. The model receives only what each step needs.
 - **Small database pool.** `connection_limit=3` in the local `DATABASE_URL`, and one Prisma client per process.
 
@@ -150,10 +160,9 @@ src/
     login/               Login page with demo-role helper
     (app)/page.tsx       My queue (dashboard)
     (app)/applications/  All applications (Tahsildar) and the application detail page
-    actions/             Server actions: auth, workflow (state changes), ai (suggestions)
-  components/            Action panel per step, AI box, timeline, badges, filters, confirm dialog
-  components/ui/         shadcn/ui components (Radix), themed to the brand colours
-  components/react-bits/ React Bits CountUp
+    actions/             Server actions: auth, workflow (state changes), ai (suggestions), lang, search
+  components/            App shell, command palette, action panel per step, AI suggestion, timeline, filters
+  components/ui/         shadcn/ui components (Radix), restyled flat (hairline borders, 6px radius)
   lib/
     workflow.ts          Roles, statuses, allowed transitions (pure, tested)
     documents.ts         Required documents and name matching (pure, tested)
@@ -162,6 +171,7 @@ src/
     ai/                  Gemini client and per-step helpers with rule fallback
     auth.ts, session.ts  Login session and current user
     queries.ts           Database reads
+    i18n.ts              Tamil / English UI dictionary
 tests/                   Vitest unit tests
 ```
 
