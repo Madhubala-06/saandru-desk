@@ -4,10 +4,16 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import clsx from 'clsx'
 
-export function NavLinks({ links }: { links: { href: string; ta: string; en: string }[] }) {
+export function NavLinks({
+  links,
+  className,
+}: {
+  links: { href: string; ta: string; en: string }[]
+  className?: string
+}) {
   const pathname = usePathname()
   return (
-    <nav aria-label="முதன்மை (main)" className="flex items-center gap-1">
+    <nav aria-label="முதன்மை (main)" className={clsx('flex items-center gap-1', className)}>
       {links.map((l) => {
         const active = l.href === '/' ? pathname === '/' : pathname.startsWith(l.href)
         return (

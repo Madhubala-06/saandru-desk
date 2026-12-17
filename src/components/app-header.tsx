@@ -12,7 +12,7 @@ export async function AppHeader() {
   if (user.role === 'TAHSILDAR') links.push({ href: '/applications', ta: 'அனைத்தும்', en: 'All applications' })
   return (
     <header className="sticky top-0 z-30 border-b border-brand-900 bg-brand-800 text-white">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:flex-nowrap sm:px-6">
         <Link href="/" className="flex items-center gap-2 rounded-md py-1 pr-2">
           <FileCheck2 size={24} className="shrink-0" aria-hidden />
           <span className="flex flex-col leading-tight">
@@ -22,7 +22,7 @@ export async function AppHeader() {
             <span className="hidden text-[11px] text-brand-100 sm:block">Saandru Desk · REV-103</span>
           </span>
         </Link>
-        <NavLinks links={links} />
+        <NavLinks links={links} className="order-last w-full sm:order-none sm:w-auto" />
         <div className="ml-auto flex items-center gap-2">
           <div className="hidden text-right leading-tight sm:block">
             <div className="text-sm font-semibold" lang="ta">
