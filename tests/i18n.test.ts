@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MESSAGES, parseLang, translator, type MessageKey } from '@/lib/i18n'
+import { LANDING_MESSAGES, landingT, type LandingKey } from '@/lib/i18n-landing'
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
@@ -36,5 +37,23 @@ describe('i18n dictionary', () => {
     expect(parseLang(undefined)).toBe('ta')
     expect(parseLang('fr')).toBe('ta')
     expect(parseLang('en')).toBe('en')
+  })
+})
+
+describe('landing page dictionary', () => {
+  const taKeys = Object.keys(LANDING_MESSAGES.ta).sort()
+
+  it('has the same keys and {placeholders} in Tamil and English, with no empty strings', () => {
+    expect(Object.keys(LANDING_MESSAGES.en).sort()).toEqual(taKeys)
+    for (const k of taKeys) {
+      const key = k as LandingKey
+      for (const lang of ['ta', 'en'] as const) expect(LANDING_MESSAGES[lang][key].trim(), `${lang}:${k}`).not.toBe('')
+      expect(placeholders(LANDING_MESSAGES.en[key]), k).toEqual(placeholders(LANDING_MESSAGES.ta[key]))
+    }
+  })
+
+  it('fills placeholders', () => {
+    expect(landingT('en')('try.buttonFor', { role: 'VAO' })).toBe('Sign in as VAO')
+    expect(landingT('ta')('how.step', { n: 2 })).toBe('படி 2 / 4')
   })
 })
