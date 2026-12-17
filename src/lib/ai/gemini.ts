@@ -39,7 +39,11 @@ async function callWithRetry(prompt: string, opts: { json?: boolean }): Promise<
   try {
     return await callGeminiOnce(prompt, opts)
   } catch (err) {
-    if (!(err instanceof Error && (/HTTP (429|500|503)/.test(err.message) || err.name === 'AbortError' || /abort/i.test(err.message)))) throw err
+    if (!(
+      err instanceof Error &&
+      (/HTTP (429|500|503)/.test(err.message) || err.name === 'AbortError' || /abort/i.test(err.message))
+    ))
+      throw err
     await new Promise((r) => setTimeout(r, 800))
     return callGeminiOnce(prompt, opts)
   }
