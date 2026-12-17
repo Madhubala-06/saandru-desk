@@ -170,6 +170,13 @@ Several of these already show on the Tahsildar's office view, computed live from
   shipped. Everything respects `prefers-reduced-motion`. The diff, hold button, dictation and command palette are loaded
   only when used.
 
+- **Public landing page.** Signed-out visitors to `/` see a landing page ([`src/app/welcome`](src/app/welcome)); a
+  small [`src/proxy.ts`](src/proxy.ts) checks only the session cookie's signature (no database) and rewrites `/` to it,
+  so signed-in officers still get their queue and all role checks stay on the server. Its texts live in
+  [`src/lib/i18n-landing.ts`](src/lib/i18n-landing.ts) (server-only, so the app's client bundle does not grow). The
+  motion uses free React Bits components (see Credits) with `motion` and `gsap`, loaded only on that page; the Dark
+  Veil WebGL background (also on the login page) loads lazily on wide screens only and shows a still picture on
+  phones, with Save-Data and under `prefers-reduced-motion`. The demo role buttons post to the same login action.
 - **Privacy.** Only the last 4 digits of Aadhaar and phone are stored. The model receives only what each step needs.
 - **Database access.** Prisma with the node-postgres driver adapter ([`src/lib/db.ts`](src/lib/db.ts)); it works with
   local Postgres and with Neon's pooled URL. `connection_limit` in `DATABASE_URL` sets the pool size (3 locally,
@@ -341,7 +348,9 @@ _Placeholders: add images to `docs/screenshots/`._
 - [React Bits](https://reactbits.dev) by David Haz ([github.com/DavidHDev/react-bits](https://github.com/DavidHDev/react-bits)):
   MIT + Commons Clause. Free to use inside an application, including commercially; the components themselves may not be
   sold or redistributed on their own. Adapted here: Hold Button, Rewrite Diff, Voice Pill, Lattice Loader, Status Mark,
-  Rubber Segment. Only the free registry is used.
+  Rubber Segment. Used as published (small fixes noted in the files): Dark Veil, Blur Text, Rotating Text, Star Border,
+  Click Spark, Tilted Card, Gradual Blur, Scroll Reveal, Counter, Scroll Stack, Spotlight Card, Animated Content,
+  Logo Loop, Pill Nav, Shiny Text, Glare Hover. Only the free registry is used (no React Bits Pro).
 - [Lucide](https://lucide.dev) icons: ISC. [Sonner](https://sonner.emilkowal.ski): MIT.
 
 ## How this was built
