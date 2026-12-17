@@ -1,4 +1,6 @@
 // Minimal Gemini REST client. Server-side only: the API key never reaches the browser.
+import { createHash } from 'node:crypto'
+import { LruCache } from '../lru'
 
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite'
 const TIMEOUT_MS = 10_000
@@ -7,9 +9,32 @@ export function geminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim())
 }
 
+// Answers already given by this server instance, keyed by a hash of model + output mode +
+// prompt. Every prompt is built from one step's template and that step's inputs, so the key is
+// effectively "step + input". Holds the promise, so two identical requests at the same time
+// share one model call. Failed calls are not kept.
+const answers = new LruCache<Promise<string>>(100, 10 * 60_000)
+
+export function promptKey(model: string, json: boolean, prompt: string): string {
+  return createHash('sha256')
+    .update(`${model}\n${json ? 'json' : 'text'}\n${prompt}`)
+    .digest('base64url')
+}
+
+export async function callGemini(prompt: string, opts: { json?: boolean } = {}): Promise<string> {
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
+  const key = promptKey(model, Boolean(opts.json), prompt)
+  const cached = answers.get(key)
+  if (cached) return cached
+  const pending = callWithRetry(prompt, opts)
+  answers.set(key, pending)
+  pending.catch(() => answers.delete(key))
+  return pending
+}
+
 // Gemini sometimes answers 429/503 when busy. Try once more after a short pause, then give up
 // so the caller can fall back to rules.
-export async function callGemini(prompt: string, opts: { json?: boolean } = {}): Promise<string> {
+async function callWithRetry(prompt: string, opts: { json?: boolean }): Promise<string> {
   try {
     return await callGeminiOnce(prompt, opts)
   } catch (err) {
