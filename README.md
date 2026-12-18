@@ -325,16 +325,13 @@ All people and data in the demo are fictional.
 
 ## Screenshots
 
-_Placeholders: add images to `docs/screenshots/`._
-
-- Login with demo roles
-- Clerk queue sorted by urgency
-- Step 1: document check and AI message to the citizen
-- Step 2: VAO field notes on a phone, with the income difference flag
-- Step 3: RI review with AI recommendation
-- Step 4: Tahsildar decision and letter
-- History timeline with AI suggestion vs final text
-- Tahsildar office view with filters and impact numbers
+| | |
+|-|-|
+| ![Landing page](docs/screenshots/01-landing.jpg) Landing page | ![Landing page in Tamil](docs/screenshots/02-landing-tamil.jpg) Landing page in Tamil |
+| ![Clerk queue](docs/screenshots/03-queue.jpg) Queue sorted by days left (15-day limit) | ![Application page](docs/screenshots/04-application.jpg) Application page with the action panel |
+| ![AI suggestion](docs/screenshots/05-ai-suggestion.jpg) AI suggestion: use, edit or dismiss | ![VAO voice notes](docs/screenshots/06-vao-voice-notes.jpg) VAO field notes with Tamil dictation |
+| ![Hold to confirm](docs/screenshots/07-hold-to-confirm.jpg) Tahsildar confirms by holding the button | ![History diff](docs/screenshots/08-history-diff.jpg) History: AI suggestion vs the officer's final text |
+| ![All applications](docs/screenshots/09-all-applications.jpg) Tahsildar view with impact numbers | ![Mobile queue in Tamil](docs/screenshots/10-mobile-queue-tamil.jpg) Phone view in Tamil |
 
 ## Known limits
 
