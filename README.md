@@ -1,5 +1,7 @@
 # சான்று மேசை · Saandru Desk
 
+[![CI](https://github.com/Madhubala-06/saandru-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Madhubala-06/saandru-desk/actions/workflows/ci.yml)
+
 A Tamil-first workflow app for **income certificates (வருமானச் சான்றிதழ், service REV-103)** in a Tamil Nadu taluk office.
 It helps the four people who handle each application (clerk, VAO, Revenue Inspector, Tahsildar) see what needs attention
 first, move each file through the real steps, get AI help where it is useful, and keep a clear history of every decision.
@@ -77,9 +79,11 @@ Where AI is **deliberately not used**:
   Names are not sent: the letter is drafted with a placeholder that is filled in on the server. Field notes are scrubbed of
   anything that looks like an Aadhaar or phone number before sending.
 
-**Works without AI.** Gemini is called from the server only (`GEMINI_API_KEY`, 10 second timeout). If there is no key or
+**Works without AI.** Gemini is called from the server only (`GEMINI_API_KEY`, 8 seconds per try, one retry). If there is no key or
 the call fails, the same box shows a rule-based suggestion labelled "விதி அடிப்படை · Rule-based", so the app is fully usable
 without AI. Both the suggestion and the officer's final text are saved in the history.
+
+How the AI is tested and what it costs: [AI evaluation](#7-ai-evaluation) and [AI cost and latency](#8-ai-cost-and-latency).
 
 ## 4. How to measure impact, and why it will work
 
@@ -186,7 +190,7 @@ Several of these already show on the Tahsildar's office view, computed live from
 
 ```
 prisma/
-  schema.prisma          User, Application, Event
+  schema.prisma          User, Application, Event, AiCall (AI usage), LoginAttempt (login throttle)
   seed.ts                4 demo users + 15 applications (Palayamkottai taluk, Tirunelveli)
 src/
   app/
@@ -201,7 +205,8 @@ src/
     documents.ts         Required documents and name matching (pure, tested)
     income.ts            20% income difference flag (pure, tested)
     sla.ts               15-day limit and urgency
-    ai/                  Gemini client and per-step helpers with rule fallback
+    ai/                  Gemini client, per-step prompts with rule fallback, usage tracking and cost estimate
+    limits.ts            AI rate limit and login throttle rules (pure, tested)
     auth.ts, session.ts  Login session and current user
     queries.ts           Database reads
     i18n.ts              Tamil / English UI dictionary
@@ -209,8 +214,10 @@ src/
     word-diff.ts         Word diff for AI suggestion vs final text (pure, tested)
     lru.ts               Small LRU cache for repeated AI prompts (pure, tested)
   components/react-bits/ Adapted React Bits components (see above)
-scripts/                 Local performance measurement and a latency proxy
-tests/                   Vitest unit tests
+evals/                   AI golden set (cases/*.json) and the checks (lib.ts)
+scripts/                 AI eval runner, local performance measurement and a latency proxy
+tests/                   Vitest unit tests (including the golden set in rules mode)
+.github/workflows/ci.yml Typecheck, lint, format, tests and the rules-mode eval on every push and PR
 ```
 
 ### Performance
@@ -234,7 +241,8 @@ so every query crossed the Pacific. Changes:
 - **Caching.** Office metrics use `'use cache'` with the `metrics` tag (`cacheLife('minutes')`), refreshed by `updateTag`
   in every workflow action; revalidation is scoped to the queue, the changed file and the All list. AI answers are kept
   in an in-memory LRU (100 entries, 10 minutes) keyed by a hash of model + mode + prompt, so the same step with the same
-  input does not call Gemini twice on one server; the 10 s timeout and one retry stay.
+  input does not call Gemini twice on one server; the 8 s timeout per try and one retry stay. See
+  [AI cost and latency](#8-ai-cost-and-latency).
 - **Less JavaScript.** Command palette, Sonner toasts, hold button, diff and dictation load on first use; the tooltip
   provider is not on the login page; the Tamil heading font is not preloaded (all three fonts are variable files split by
   script, `display: swap`).
@@ -273,7 +281,100 @@ Language toggle in the local production build: the toggle shows the new choice 1
 text changes 13 to 59 ms after it. On the server it is one request either way. Production numbers have not been
 measured yet.
 
-## 6. How to run locally
+## 6. Security
+
+What is protected, and how:
+
+- **Role rules on the server.** Every workflow move goes through one server action that reads the user's role from the
+  database (not from the browser) and checks it against the allowed moves in
+  [`src/lib/workflow.ts`](src/lib/workflow.ts). AI help is only given to the officer who owns the current step. Hiding
+  buttons is a convenience, not the security.
+- **No lost updates.** A move only succeeds if the file's status has not changed since it was read (optimistic
+  concurrency), so double clicks or two officers at once cannot corrupt a file.
+- **Input checks.** Server actions are public endpoints, so their input is checked with `zod` before use (login, workflow,
+  AI requests). Long texts are cut to a safe length before they reach the model.
+- **Personal data.** Only the last 4 digits of Aadhaar and phone are stored. Prompts never include the applicant's name
+  (the letter uses a placeholder filled in on the server) and Aadhaar-like or phone-like numbers are removed from notes
+  and reasons before sending ([`redactPII`](src/lib/ai/gemini.ts)). Tests check every prompt builder for this.
+- **AI output is a suggestion and plain text.** It is shown as text (never as HTML), labelled as a suggestion, and does
+  nothing until the officer copies it and clicks the action button.
+- **Limits.** Each officer can make at most 30 AI model requests in 10 minutes; after that they get the rule-based
+  suggestion with a short note ([`src/lib/limits.ts`](src/lib/limits.ts), counted from the `AiCall` table so it holds
+  across server instances). After 5 failed logins for one email within 15 minutes, further tries are refused until 5
+  minutes after the last failure. The message is the same for known and unknown emails, and unknown emails still run a
+  bcrypt compare, so the login form does not reveal which accounts exist.
+- **Session.** Signed (HS256) httpOnly, SameSite cookie; the role is checked against the database on every request.
+- **Headers** ([`next.config.ts`](next.config.ts)): `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` plus
+  `Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'` (no framing, no plugins),
+  `Permissions-Policy` that allows the microphone for this site only (VAO voice notes) and turns off camera, location,
+  payment and USB, and `Strict-Transport-Security`. A strict script CSP was left out on purpose: it needs nonces on every
+  inline script and could break the app.
+- **Secrets stay on the server.** `GEMINI_API_KEY`, `SESSION_SECRET` and `DATABASE_URL` are read only in server code;
+  nothing is exposed with `NEXT_PUBLIC_`. The model is called from the server, never from the browser.
+
+## 7. AI evaluation
+
+A golden set of **16 realistic Tamil cases** (4 per feature) lives in [`evals/cases/`](evals/cases/). Each case has
+machine-checkable expectations:
+
+| Feature                | What is checked                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Document check (clerk) | Right number of missing documents; a message for the citizen speaks to them ("உங்கள்"), names what is missing and the e-Sevai centre, and has no officer instructions.     |
+| Field summary (VAO)    | Observed yearly income within ±10% of the expected figure (monthly × 12, two earners added); the 20% income-gap flag is right; income sources and family found.          |
+| RI review              | Recommendation is one of APPROVE / RETURN / REJECT and matches the expected one; certified income within ±10%; at least one reason.                                      |
+| Decision letter        | Tamil; mentions the reference number and "வருமானச் சான்றிதழ்"; the applicant's name is filled in; the reason or income is there.                                            |
+| All                    | Output is mostly Tamil; no Aadhaar-like or phone-like numbers in the output; **no name, Aadhaar or phone number in the prompt sent** (planted in the inputs to test it). |
+
+Run it:
+
+```bash
+npm run eval                          # rule fallbacks (no key, free, instant)
+GEMINI_API_KEY=... npm run eval       # real Gemini calls: pass/fail per check, latency, tokens, estimated cost
+npm run eval -- --strict --md out.md  # exit 1 on unexpected failures; also write a Markdown report
+```
+
+It prints a table and writes `evals/results/latest.json` (git-ignored). The same cases run in the unit tests
+([`tests/eval-golden.test.ts`](tests/eval-golden.test.ts)) and in CI in rules mode, so a change to a prompt, a rule or a
+model is checked against the same expectations.
+
+Sample, rules mode ([`evals/results/sample.md`](evals/results/sample.md)): **16/16 cases pass, 117 of 120 checks**. The 3
+failed checks are listed as known rule gaps: the rules cannot add two monthly incomes (picks the larger one, so the
+income and the gap flag are wrong in that case) and the rule letter copies the officer's reason word for word, including
+a phone number the officer typed. The model is expected to pass these. Writing the set found two real bugs, now fixed:
+a phone number in the field notes was read as the income by the rules, and the officer's reason went into the letter
+prompt without redaction.
+
+Not done yet: a Gemini-mode run is not committed (run it with your key), and there is no LLM-as-judge for tone; the
+checks are deliberately simple and deterministic.
+
+## 8. AI cost and latency
+
+- **Caching.** Answers are kept in an in-memory LRU (100 entries, 10 minutes) keyed by a hash of model + mode + prompt.
+  Two identical requests at the same time share one call. A cache hit costs no tokens.
+- **Small prompts and a small model.** Each step sends only its own facts. Default model `gemini-3.5-flash-lite` with
+  minimal thinking and at most 1024 output tokens.
+- **Model routing.** Each feature can use its own model: `GEMINI_MODEL_DOC`, `GEMINI_MODEL_FIELD`,
+  `GEMINI_MODEL_REVIEW`, `GEMINI_MODEL_LETTER` (else `GEMINI_MODEL`). For example, keep Flash-Lite for messages and
+  use a stronger model for the RI review, then compare both with `npm run eval`.
+- **Retry and fallback.** 8 seconds per try; a 429 / 500 / 503 or timeout is retried once after 0.8 s; then the rules
+  answer, so the officer is never stuck.
+- **Per-call tracking.** Every AI request writes one `AiCall` row: feature, model, source (`gemini`, `cache` or
+  `rules`), fallback reason (`no-key`, `ai-error`, `rate-limit`) and a short error label, latency, input and output
+  tokens (from Gemini's `usageMetadata`; thinking tokens count as output), estimated cost, user, role and application.
+  The row is written after the response is sent (Next.js `after()`), and a failed write is only logged, so tracking never
+  slows down or breaks a suggestion.
+- **Cost is an estimate.** Tokens × list price per 1M tokens, set with `AI_PRICE_INPUT_PER_M` and
+  `AI_PRICE_OUTPUT_PER_M` (defaults: $0.10 and $0.40, the paid-tier list prices of Gemini 2.5 Flash-Lite; set them to your model's current
+  price). It is not a bill.
+- **Reading the usage block.** On the Tahsildar's All applications page, the line under the office numbers shows the
+  last 30 days: requests, share from cache, share answered by rules, and estimated cost. Open it for one row per
+  feature with average time and tokens. A high "rule-based" share means the key is missing, Gemini is failing (see the
+  `error` column) or officers hit the rate limit; a low cache share is normal, since most files are different.
+- **Batching.** Not used: each suggestion is one officer waiting for one answer. Gemini's batch API (about half price,
+  slower) would suit offline work such as re-running the eval or summarising old files.
+
+## 9. How to run locally
 
 Requirements: Node 20+ and PostgreSQL.
 
@@ -294,16 +395,19 @@ npm test             # unit tests (vitest)
 npm run typecheck    # TypeScript
 npm run lint         # ESLint
 npm run build        # production build
+npm run eval         # AI golden set (rules mode without a key)
 ```
 
 Environment variables:
 
-| Name             | Required | Notes                                                                            |
-| ---------------- | -------- | -------------------------------------------------------------------------------- |
-| `DATABASE_URL`   | yes      | PostgreSQL URL (Neon: the pooled URL). `?connection_limit=3` sets the pool size. |
-| `SESSION_SECRET` | yes      | At least 32 random characters. Signs the session cookie.                         |
-| `GEMINI_API_KEY` | no       | Without it, rule-based suggestions are used and clearly labelled.                |
-| `GEMINI_MODEL`   | no       | Defaults to `gemini-3.5-flash-lite`.                                             |
+| Name                                               | Required | Notes                                                                            |
+| -------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                     | yes      | PostgreSQL URL (Neon: the pooled URL). `?connection_limit=3` sets the pool size. |
+| `SESSION_SECRET`                                   | yes      | At least 32 random characters. Signs the session cookie.                         |
+| `GEMINI_API_KEY`                                   | no       | Without it, rule-based suggestions are used and clearly labelled.                |
+| `GEMINI_MODEL`                                     | no       | Defaults to `gemini-3.5-flash-lite`.                                             |
+| `GEMINI_MODEL_DOC`, `_FIELD`, `_REVIEW`, `_LETTER` | no       | Model per feature (routing); falls back to `GEMINI_MODEL`.                       |
+| `AI_PRICE_INPUT_PER_M`, `AI_PRICE_OUTPUT_PER_M`    | no       | USD per 1M tokens for the cost estimate. Defaults 0.10 and 0.40.                 |
 
 ## Demo logins
 
@@ -325,13 +429,23 @@ All people and data in the demo are fictional.
 
 ## Screenshots
 
-| | |
-|-|-|
-| ![Landing page](docs/screenshots/01-landing.jpg) Landing page | ![Landing page in Tamil](docs/screenshots/02-landing-tamil.jpg) Landing page in Tamil |
-| ![Clerk queue](docs/screenshots/03-queue.jpg) Queue sorted by days left (15-day limit) | ![Application page](docs/screenshots/04-application.jpg) Application page with the action panel |
-| ![AI suggestion](docs/screenshots/05-ai-suggestion.jpg) AI suggestion: use, edit or dismiss | ![VAO voice notes](docs/screenshots/06-vao-voice-notes.jpg) VAO field notes with Tamil dictation |
+|                                                                                                      |                                                                                                          |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| ![Landing page](docs/screenshots/01-landing.jpg) Landing page                                        | ![Landing page in Tamil](docs/screenshots/02-landing-tamil.jpg) Landing page in Tamil                    |
+| ![Clerk queue](docs/screenshots/03-queue.jpg) Queue sorted by days left (15-day limit)               | ![Application page](docs/screenshots/04-application.jpg) Application page with the action panel          |
+| ![AI suggestion](docs/screenshots/05-ai-suggestion.jpg) AI suggestion: use, edit or dismiss          | ![VAO voice notes](docs/screenshots/06-vao-voice-notes.jpg) VAO field notes with Tamil dictation         |
 | ![Hold to confirm](docs/screenshots/07-hold-to-confirm.jpg) Tahsildar confirms by holding the button | ![History diff](docs/screenshots/08-history-diff.jpg) History: AI suggestion vs the officer's final text |
-| ![All applications](docs/screenshots/09-all-applications.jpg) Tahsildar view with impact numbers | ![Mobile queue in Tamil](docs/screenshots/10-mobile-queue-tamil.jpg) Phone view in Tamil |
+| ![All applications](docs/screenshots/09-all-applications.jpg) Tahsildar view with impact numbers     | ![Mobile queue in Tamil](docs/screenshots/10-mobile-queue-tamil.jpg) Phone view in Tamil                 |
+
+## What I would build next
+
+- **A read-only case agent for the RI and Tahsildar.** Tool calling over the file (documents, name check, field notes,
+  history, similar past decisions), with every step shown on screen, and nothing changed without the officer's approval.
+- **e-Sevai integration.** Pull applications and documents directly instead of seeded data, and push the decision back.
+- **Multi-taluk access control.** Officers see only their taluk; district officers see a roll-up.
+- **SMS to citizens.** Send the return message or decision letter by SMS in Tamil, with a link to e-Sevai.
+- **File uploads.** View the uploaded documents next to the checklist.
+- **Observability.** OpenTelemetry traces across page, database and model calls, with alerts on fallback rate and cost.
 
 ## Known limits
 
