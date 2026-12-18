@@ -33,6 +33,11 @@ Key facts that shaped the design:
 - **Field verification by the VAO** is where understated income is caught.
 - Files still move on paper, so nobody can easily see where a file is or why it was held up.
 
+**Scope.** Saandru Desk is the officers' tool (Clerk, VAO, RI, Tahsildar), as the assignment asks. Citizens do not log in
+here: they apply on TN e-Sevai, which already exists. When an officer returns or decides a file, the message or letter
+is written and saved in this app; in a real rollout it would reach the citizen through e-Sevai status and SMS, which is
+listed under "What I would build next" and not built in this demo.
+
 ## 2. What the app does and the workflow steps
 
 Each officer logs in and sees **only their own queue, sorted by days left** of the 15-day limit:
