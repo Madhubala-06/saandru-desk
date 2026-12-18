@@ -196,7 +196,7 @@ Several of these already show on the Tahsildar's office view, computed live from
 ```
 prisma/
   schema.prisma          User, Application, Event, AiCall (AI usage), LoginAttempt (login throttle)
-  seed.ts                4 demo users + 15 applications (Palayamkottai taluk, Tirunelveli)
+  seed.ts                4 demo users + 25 applications (Palayamkottai taluk, Tirunelveli)
 src/
   app/
     login/               Login page with demo-role helper
@@ -431,6 +431,60 @@ approve. Then open the file to see the full history. Try **பொன்னம்
 **செல்வராஜ்** (missing land record) to see a return.
 
 All people and data in the demo are fictional.
+
+## Demo stories (what to try as each role)
+
+`npm run db:seed` creates 25 files. Reference numbers are given in list order, so they are always the same
+(`REV103/PLK/2026/00041` to `00065`). Dates are relative to the day you seed, so the 15-day meter always shows a mix of
+overdue, due soon and on track files. Search by name or by the last digits of the reference number.
+
+**Clerk** (`clerk@demo.in`, step 1, document check)
+
+| File                                     | What it shows                                                   | What to click                                             |
+| ---------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| முத்துலட்சுமி சு. · Muthulakshmi S · 00041 | All documents present, names match                              | Forward to the VAO                                        |
+| பிரியா மு. · Priya M · 00056             | Salaried, but no salary certificate or PAN                      | AI help for the return message, then Return               |
+| சின்னசாமி ப. · Chinnasamy P · 00057       | Farmer missing two documents: land record and self-declaration  | AI help (both items listed), then Return                  |
+| சரவணன் க. · Saravanan K · 00043           | Overdue. Aadhaar says "Sharavanan": small spelling difference   | Check the name card (minor), confirm same person, Forward |
+| மகேஸ்வரி சி. · Maheswari C · 00058        | Re-submitted: returned earlier, salary certificate now received | Open History (return, then documents received), Forward   |
+| பொன்னம்மாள் ம. · Ponnammal M · 00044        | Ration card name is different ("Ponnuthai")                     | Return with a name-correction message                     |
+| ரமேஷ் கண்ணன் · Ramesh Kannan · 00045        | In the Returned list, waiting for the citizen                   | Mark documents received to send it back to step 1         |
+
+**VAO** (`vao@demo.in`, step 2, field verification)
+
+| File                                  | What it shows                                        | What to click                                                                                             |
+| ------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| பேச்சியம்மாள் ரா. · Pechiammal R · 00059 | Farmer with land and two milch cows. Due in 1-2 days | Notes like "1.5 ஏக்கர் நெல், இரண்டு கறவை மாடுகள், ஆண்டு வருமானம் சுமார் ரூ.85,000", AI summary (matches), Forward |
+| லட்சுமி வே. · Lakshmi V · 00048        | Daily wage worker. Due soon                          | Dictate or type notes, AI summary, Forward                                                                |
+| அப்துல் ரஹீம் செ. · Abdul Rahim S · 00049 | Tea shop, declared ₹90,000. Overdue                  | Notes with "மாத வருமானம் ரூ.12,000": the summary flags a gap above 20%                                     |
+| முருகன் அ. · Murugan A · 00047         | Farmer, on track                                     | Write notes for land income, Forward                                                                      |
+
+**RI** (`ri@demo.in`, step 3, review)
+
+| File                                   | What it shows                                                             | What to click                                                |
+| -------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| கணேசன் மா. · Ganesan M · 00050          | VAO found ₹96,000 against ₹60,000 declared (60% gap flagged)              | AI suggestion, certify the observed ₹96,000, Forward         |
+| சுரேஷ் பா. · Suresh B · 00060           | VAO: applicant does not live at the address (works in Tiruppur). Overdue  | AI suggests reject. Keep it and Forward                      |
+| தமிழ்செல்வி க. · Tamilselvi K · 00051    | Clean case, income matches. Due soon                                      | AI suggests approve, Forward                                 |
+| முத்துக்குமார் செ. · Muthukumar S · 00061 | Ration card "Muthukkumar": small difference, the clerk's note explains it | Read the clerk's note in History, recommend approve, Forward |
+
+**Tahsildar** (`tahsildar@demo.in`, step 4, decision)
+
+| File                                     | What it shows                                                                                     | What to click                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| கார்த்திக் ரா. · Karthik R · 00052          | RI recommends approve (clean, ₹1,44,000)                                                          | Draft letter with AI, Approve                             |
+| வள்ளி பெ. · Valli P · 00053               | RI recommends reject: does not live in the taluk. Overdue                                         | Draft rejection letter, Reject                            |
+| அருண் பிரகாஷ் வெ. · Arun Prakash V · 00062 | RI recommends return: salary certificate is from 2023 and the signature is unclear. Due soon      | Draft return letter, Return                               |
+| சங்கரி மு. · Sankari M · 00063            | AI said reject (it read "இங்கு வசிக்கவில்லை", which was about the son); the RI changed it to approve | Open History to see the AI text vs the RI's text, Approve |
+
+**Closed files** (any role, All files list)
+
+| File                                   | What it shows                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| ராஜா க. · Raja K · 00064               | Rejected: lives in Tirunelveli taluk. Full history and a Tamil rejection letter |
+| கலைச்செல்வி அ. · Kalaiselvi A · 00065    | Approved: the Tahsildar added a line to the AI letter (change shown in History) |
+| பாத்திமா பீ. · Fathima B · 00055         | Approved: certified ₹72,000 from field visit (declared ₹42,000), edited letter  |
+| சுப்பிரமணியன் த. · Subramanian T · 00054 | Approved, letter used as suggested                                              |
 
 ## Screenshots
 

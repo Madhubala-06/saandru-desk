@@ -3,6 +3,7 @@
 import { PrismaClient, type IncomeType, type Status } from '@prisma/client'
 import bcrypt from 'bcryptjs'
 import { PURPOSE_EN } from '../src/lib/data-en'
+import { RECOMMENDATION_LABELS } from '../src/lib/labels'
 
 const prisma = new PrismaClient()
 const DAY = 24 * 60 * 60 * 1000
@@ -30,6 +31,16 @@ const PARENT_EN: Record<string, string> = {
   பெரியசாமி: 'Periyasamy',
   தங்கவேலு: 'Thangavelu',
   'பீர் முகமது': 'Peer Mohammed',
+  முருகேசன்: 'Murugesan',
+  பழனிசாமி: 'Palanisamy',
+  சிதம்பரம்: 'Chidambaram',
+  ராமையா: 'Ramaiah',
+  பாலசுப்பிரமணியன்: 'Balasubramanian',
+  செல்லையா: 'Sellaiah',
+  வெங்கடேசன்: 'Venkatesan',
+  முத்தையா: 'Muthaiah',
+  கணபதி: 'Ganapathy',
+  அருணாசலம்: 'Arunachalam',
 }
 
 const BASE_DOCS = ['PHOTO', 'AADHAAR', 'ADDRESS_PROOF', 'RATION_CARD', 'SELF_DECLARATION']
@@ -61,6 +72,8 @@ type AppSeed = {
   docs: string[]
   status: Status
   submittedDaysAgo: number
+  // For a file the clerk got back after a return: the 15-day clock restarts on that day.
+  dueFromDaysAgo?: number
   fieldNotes?: string
   observed?: number
   riRecommendation?: string
@@ -106,6 +119,38 @@ const riForward = (day: number, remarks: string, suggestion?: string): EventSeed
   aiSource: suggestion ? 'rules' : undefined,
   finalText: remarks,
 })
+
+// The RI review in the same layout the app saves (formatReview in src/lib/ai/assist.ts), so the
+// history shows "edited" only when the officer really changed the AI suggestion.
+type Review = { rec: 'APPROVE' | 'REJECT' | 'RETURN'; income: number; reasons: string[] }
+const rupees = (n: number) => `ரூ.${n.toLocaleString('en-IN')}`
+const reviewText = (r: Review) =>
+  [
+    `பரிந்துரை: ${RECOMMENDATION_LABELS[r.rec].ta}`,
+    `சான்றில் குறிப்பிட வேண்டிய ஆண்டு வருமானம்: ${rupees(r.income)}`,
+    'காரணங்கள்:',
+    ...r.reasons.map((x) => `• ${x}`),
+  ].join('\n')
+// ai: what the AI suggested. Leave it out when the RI accepted the suggestion unchanged.
+const riReview = (day: number, final: Review, ai: Review = final): EventSeed => ({
+  by: 'RI',
+  action: 'FORWARD',
+  from: 'RI_REVIEW',
+  to: 'TAHSILDAR_DECISION',
+  day,
+  hour: 12,
+  note: final.reasons.join('\n'),
+  aiSuggestion: reviewText(ai),
+  aiSource: 'rules',
+  finalText: reviewText(final),
+})
+const letter = (nameTa: string, body: string) =>
+  `அன்புள்ள ${nameTa},\n\nதங்கள் வருமானச் சான்றிதழ் விண்ணப்பம் தொடர்பாக, ${body}\n\nவட்டாட்சியர்,\nபாளையங்கோட்டை வட்டம்.`
+
+const KARTHIK_REASONS = [
+  'தேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.',
+  'கள ஆய்வு வருமானம் (ரூ.1,44,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+]
 
 const apps: AppSeed[] = [
   {
@@ -341,7 +386,7 @@ const apps: AppSeed[] = [
     fieldNotes: 'மனைவி, ஒரு மகன். தனியார் நூற்பாலையில் பணிபுரிகிறார், மாத சம்பளம் ரூ.12,000. வேறு வருமானம் இல்லை.',
     observed: 144000,
     riRecommendation: 'APPROVE',
-    riRemarks: 'ஆவணங்கள் முழுமை. கள ஆய்வு வருமானம் அறிவித்ததுடன் ஒத்துப்போகிறது. ரூ.1,44,000 எனச் சான்று வழங்கலாம்.',
+    riRemarks: KARTHIK_REASONS.join('\n'),
     certified: 144000,
     events: [
       submitted(11),
@@ -351,11 +396,7 @@ const apps: AppSeed[] = [
         'மனைவி, ஒரு மகன். தனியார் நூற்பாலையில் பணிபுரிகிறார், மாத சம்பளம் ரூ.12,000. வேறு வருமானம் இல்லை.',
         'குடும்ப உறுப்பினர்கள்: மனைவி, மகன்\nவருமான ஆதாரங்கள்: மாத ஊதியம்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.1,44,000 (விண்ணப்பத்தில்: ரூ.1,44,000)',
       ),
-      riForward(
-        1,
-        'ஆவணங்கள் முழுமை. கள ஆய்வு வருமானம் அறிவித்ததுடன் ஒத்துப்போகிறது. ரூ.1,44,000 எனச் சான்று வழங்கலாம்.',
-        'பரிந்துரை: சான்று வழங்கலாம்\nசான்றில் குறிப்பிட வேண்டிய ஆண்டு வருமானம்: ரூ.1,44,000\nகாரணங்கள்:\n• தேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.\n• கள ஆய்வு வருமானம் (ரூ.1,44,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
-      ),
+      riReview(1, { rec: 'APPROVE', income: 144000, reasons: KARTHIK_REASONS }),
     ],
   },
   {
@@ -476,6 +517,361 @@ const apps: AppSeed[] = [
       },
     ],
   },
+  // ---------- Demo stories added for the walk-through (see README "Demo stories") ----------
+  // Clerk: salaried, but neither a salary certificate nor PAN was uploaded.
+  {
+    nameTa: 'பிரியா மு.',
+    name: 'Priya M',
+    parent: 'முருகேசன்',
+    villageTa: 'தருவை',
+    villageEn: 'Tharuvai',
+    purpose: 'கல்லூரி சேர்க்கை (மகன்)',
+    incomeType: 'SALARIED',
+    declared: 156000,
+    docs: [...BASE_DOCS],
+    status: 'DOC_CHECK',
+    submittedDaysAgo: 2,
+    events: [submitted(2)],
+  },
+  // Clerk: farmer with two documents missing (land record and self-declaration).
+  {
+    nameTa: 'சின்னசாமி ப.',
+    name: 'Chinnasamy P',
+    parent: 'பழனிசாமி',
+    villageTa: 'சீவலப்பேரி',
+    villageEn: 'Seevalaperi',
+    purpose: 'பயிர்க் காப்பீடு',
+    incomeType: 'FARMER',
+    declared: 54000,
+    docs: ['PHOTO', 'AADHAAR', 'ADDRESS_PROOF', 'RATION_CARD'],
+    status: 'DOC_CHECK',
+    submittedDaysAgo: 7,
+    events: [submitted(7)],
+  },
+  // Clerk: returned earlier for the salary certificate; the citizen brought it, so it is back in step 1.
+  {
+    nameTa: 'மகேஸ்வரி சி.',
+    name: 'Maheswari C',
+    parent: 'சிதம்பரம்',
+    villageTa: 'முன்னீர்பள்ளம்',
+    villageEn: 'Munneerpallam',
+    purpose: 'கல்வி உதவித்தொகை (மகள்)',
+    incomeType: 'SALARIED',
+    declared: 96000,
+    docs: [...BASE_DOCS, 'SALARY_CERT'],
+    status: 'DOC_CHECK',
+    submittedDaysAgo: 12,
+    dueFromDaysAgo: 1,
+    events: [
+      submitted(12),
+      {
+        by: 'CLERK',
+        action: 'RETURN',
+        from: 'DOC_CHECK',
+        to: 'RETURNED',
+        day: 10,
+        hour: 14,
+        note: 'வணக்கம். நீங்கள் அங்கன்வாடிப் பணியாளர் என்பதால், வட்டாரக் குழந்தை வளர்ச்சித் திட்ட அலுவலரிடம் (CDPO) சம்பளச் சான்றிதழ் பெற்று அருகிலுள்ள இ-சேவை மையத்தில் சமர்ப்பிக்கவும். நன்றி.',
+        aiSuggestion:
+          'வணக்கம். உங்கள் வருமானச் சான்றிதழ் விண்ணப்பத்தைத் தொடர கீழ்க்கண்டவை தேவை:\n• வருமானச் சான்று (சம்பளச் சான்றிதழ் / பான்) பதிவேற்றவும்.\nஅருகிலுள்ள இ-சேவை மையத்தில் இவற்றைச் சமர்ப்பிக்கலாம். நன்றி.',
+        aiSource: 'rules',
+        finalText:
+          'வணக்கம். நீங்கள் அங்கன்வாடிப் பணியாளர் என்பதால், வட்டாரக் குழந்தை வளர்ச்சித் திட்ட அலுவலரிடம் (CDPO) சம்பளச் சான்றிதழ் பெற்று அருகிலுள்ள இ-சேவை மையத்தில் சமர்ப்பிக்கவும். நன்றி.',
+      },
+      {
+        by: 'CLERK',
+        action: 'DOCS_RECEIVED',
+        from: 'RETURNED',
+        to: 'DOC_CHECK',
+        day: 1,
+        hour: 12,
+        note: 'புதிதாகப் பெற்றவை: SALARY_CERT',
+      },
+    ],
+  },
+  // VAO: farmer with land and milch cows, due in 1-2 days.
+  {
+    nameTa: 'பேச்சியம்மாள் ரா.',
+    name: 'Pechiammal R',
+    parent: 'ராமையா',
+    villageTa: 'ரெட்டியார்பட்டி',
+    villageEn: 'Reddiarpatti',
+    purpose: 'முதலமைச்சர் மருத்துவக் காப்பீட்டுத் திட்டம்',
+    incomeType: 'FARMER',
+    declared: 84000,
+    docs: [...BASE_DOCS, 'LAND_RECORD'],
+    status: 'FIELD_VERIFICATION',
+    submittedDaysAgo: 14,
+    events: [
+      submitted(14),
+      clerkForward(12, 'ஆவணங்கள் சரி. சிட்டாவில் 1.5 ஏக்கர் நிலம். சுய உறுதிமொழியில் இரண்டு கறவை மாடுகள் உள்ளதாகக் குறிப்பு.'),
+    ],
+  },
+  // RI: the VAO found the applicant does not live at this address (overdue).
+  {
+    nameTa: 'சுரேஷ் பா.',
+    name: 'Suresh B',
+    parent: 'பாலசுப்பிரமணியன்',
+    villageTa: 'கீழநத்தம்',
+    villageEn: 'Keelanatham',
+    purpose: 'அரசு வீட்டு வசதித் திட்டம்',
+    incomeType: 'DAILY_WAGE',
+    declared: 48000,
+    docs: [...BASE_DOCS],
+    status: 'RI_REVIEW',
+    submittedDaysAgo: 17,
+    fieldNotes:
+      'விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை. திருப்பூரில் பனியன் நிறுவனத்தில் வேலை செய்து அங்கேயே வசிப்பதாக ஊர் மக்கள் தெரிவித்தனர். வீட்டில் வயதான தாய் மட்டும் உள்ளார். மாத சம்பளம் சுமார் ரூ.15,000.',
+    observed: 180000,
+    events: [
+      submitted(17),
+      clerkForward(15),
+      vaoForward(
+        5,
+        'விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை. திருப்பூரில் பனியன் நிறுவனத்தில் வேலை செய்து அங்கேயே வசிப்பதாக ஊர் மக்கள் தெரிவித்தனர். வீட்டில் வயதான தாய் மட்டும் உள்ளார். மாத சம்பளம் சுமார் ரூ.15,000.',
+        'குடும்ப உறுப்பினர்கள்: தாய்\nவருமான ஆதாரங்கள்: மாத ஊதியம்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.1,80,000 (விண்ணப்பத்தில்: ரூ.48,000)',
+      ),
+    ],
+  },
+  // RI: small spelling difference on the ration card, already explained by the clerk.
+  {
+    nameTa: 'முத்துக்குமார் செ.',
+    name: 'Muthukumar S',
+    rationName: 'Muthukkumar S',
+    parent: 'செல்லையா',
+    villageTa: 'சீவலப்பேரி',
+    villageEn: 'Seevalaperi',
+    purpose: 'கல்லூரி சேர்க்கை (மகள்)',
+    incomeType: 'SELF_EMPLOYED',
+    declared: 90000,
+    docs: [...BASE_DOCS, 'PAN'],
+    status: 'RI_REVIEW',
+    submittedDaysAgo: 7,
+    fieldNotes:
+      'மனைவி, ஒரு மகள். வீட்டின் முன்பகுதியில் தையல் கடை நடத்துகிறார். மாத வருமானம் சுமார் ரூ.8,000. ஆண்டு வருமானம் சுமார் ரூ.96,000.',
+    observed: 96000,
+    events: [
+      submitted(7),
+      {
+        ...clerkForward(
+          6,
+          'குடும்ப அட்டையில் "Muthukkumar S", ஆதாரில் "Muthukumar S". தந்தை பெயர், முகவரி, பிறந்த தேதி ஒன்றே. அதே நபர் என உறுதி செய்யப்பட்டது.',
+        ),
+        aiSuggestion:
+          'தேவையான அனைத்து ஆவணங்களும் உள்ளன.\nகுடும்ப அட்டை (ஸ்மார்ட் கார்டு) இல் பெயரின் எழுத்துக்கூட்டலில் சிறு வேறுபாடு உள்ளது. அதே நபர் என உறுதி செய்து கள ஆய்வுக்கு அனுப்பலாம்.',
+        aiSource: 'rules',
+        finalText:
+          'குடும்ப அட்டையில் "Muthukkumar S", ஆதாரில் "Muthukumar S". தந்தை பெயர், முகவரி, பிறந்த தேதி ஒன்றே. அதே நபர் என உறுதி செய்யப்பட்டது.',
+      },
+      vaoForward(
+        2,
+        'மனைவி, ஒரு மகள். வீட்டின் முன்பகுதியில் தையல் கடை நடத்துகிறார். மாத வருமானம் சுமார் ரூ.8,000. ஆண்டு வருமானம் சுமார் ரூ.96,000.',
+        'குடும்ப உறுப்பினர்கள்: மனைவி, மகள்\nவருமான ஆதாரங்கள்: கடை / சுயதொழில்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.96,000 (விண்ணப்பத்தில்: ரூ.90,000)',
+      ),
+    ],
+  },
+  // Tahsildar: the RI recommends return because the salary certificate is old and unsigned (due soon).
+  {
+    nameTa: 'அருண் பிரகாஷ் வெ.',
+    name: 'Arun Prakash V',
+    parent: 'வெங்கடேசன்',
+    villageTa: 'தருவை',
+    villageEn: 'Tharuvai',
+    purpose: 'கல்லூரி சேர்க்கை (மகள்)',
+    incomeType: 'SALARIED',
+    declared: 120000,
+    docs: [...BASE_DOCS, 'SALARY_CERT'],
+    status: 'TAHSILDAR_DECISION',
+    submittedDaysAgo: 13,
+    fieldNotes: 'மனைவி, ஒரு மகள். தனியார் பள்ளியில் ஓட்டுநராகப் பணிபுரிகிறார், மாத சம்பளம் ரூ.10,000. வேறு வருமானம் இல்லை.',
+    observed: 120000,
+    riRecommendation: 'RETURN',
+    riRemarks:
+      'சம்பளச் சான்றிதழ் 2023 ஆம் ஆண்டினது, பள்ளி நிர்வாகியின் கையொப்பம் தெளிவாக இல்லை.\nநடப்பு ஆண்டு கையொப்பமிட்ட சம்பளச் சான்றிதழ் பெற்று மீண்டும் சமர்ப்பிக்கத் திருப்பலாம்.',
+    certified: 120000,
+    events: [
+      submitted(13),
+      clerkForward(12),
+      vaoForward(
+        7,
+        'மனைவி, ஒரு மகள். தனியார் பள்ளியில் ஓட்டுநராகப் பணிபுரிகிறார், மாத சம்பளம் ரூ.10,000. வேறு வருமானம் இல்லை.',
+        'குடும்ப உறுப்பினர்கள்: மனைவி, மகள்\nவருமான ஆதாரங்கள்: மாத ஊதியம்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.1,20,000 (விண்ணப்பத்தில்: ரூ.1,20,000)',
+      ),
+      riForward(
+        1,
+        'சம்பளச் சான்றிதழ் 2023 ஆம் ஆண்டினது, பள்ளி நிர்வாகியின் கையொப்பம் தெளிவாக இல்லை.\nநடப்பு ஆண்டு கையொப்பமிட்ட சம்பளச் சான்றிதழ் பெற்று மீண்டும் சமர்ப்பிக்கத் திருப்பலாம்.',
+      ),
+    ],
+  },
+  // Tahsildar: the AI read "வசிக்கவில்லை" (about the son) and suggested reject; the RI corrected it to approve.
+  {
+    nameTa: 'சங்கரி மு.',
+    name: 'Sankari M',
+    parent: 'முத்தையா',
+    villageTa: 'முன்னீர்பள்ளம்',
+    villageEn: 'Munneerpallam',
+    purpose: 'கல்வி உதவித்தொகை (மகள்)',
+    incomeType: 'DAILY_WAGE',
+    declared: 50000,
+    docs: [...BASE_DOCS],
+    status: 'TAHSILDAR_DECISION',
+    submittedDaysAgo: 8,
+    fieldNotes:
+      'கணவர் இல்லை. விண்ணப்பதாரர் இளைய மகளுடன் இந்த வீட்டில் வசிக்கிறார். மூத்த மகன் திருமணமாகி சென்னையில் தனிக் குடும்பமாக உள்ளார், இங்கு வசிக்கவில்லை. வயல் கூலி வேலை மற்றும் 100 நாள் வேலை. ஆண்டு வருமானம் சுமார் ரூ.52,000.',
+    observed: 52000,
+    riRecommendation: 'APPROVE',
+    riRemarks:
+      'விண்ணப்பதாரர் இளைய மகளுடன் இதே முகவரியில் வசிக்கிறார்; வெளியூரில் வசிப்பது தனிக் குடும்பமான மூத்த மகன் மட்டுமே.\nதேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.\nகள ஆய்வு வருமானம் (ரூ.52,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+    certified: 52000,
+    events: [
+      submitted(8),
+      clerkForward(7),
+      vaoForward(
+        4,
+        'கணவர் இல்லை. விண்ணப்பதாரர் இளைய மகளுடன் இந்த வீட்டில் வசிக்கிறார். மூத்த மகன் திருமணமாகி சென்னையில் தனிக் குடும்பமாக உள்ளார், இங்கு வசிக்கவில்லை. வயல் கூலி வேலை மற்றும் 100 நாள் வேலை. ஆண்டு வருமானம் சுமார் ரூ.52,000.',
+        'குடும்ப உறுப்பினர்கள்: கணவர், மகன், மகள்\nவருமான ஆதாரங்கள்: கூலி வேலை\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.52,000 (விண்ணப்பத்தில்: ரூ.50,000)',
+      ),
+      riReview(
+        1,
+        {
+          rec: 'APPROVE',
+          income: 52000,
+          reasons: [
+            'விண்ணப்பதாரர் இளைய மகளுடன் இதே முகவரியில் வசிக்கிறார்; வெளியூரில் வசிப்பது தனிக் குடும்பமான மூத்த மகன் மட்டுமே.',
+            'தேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.',
+            'கள ஆய்வு வருமானம் (ரூ.52,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+          ],
+        },
+        {
+          rec: 'REJECT',
+          income: 52000,
+          reasons: [
+            'கள ஆய்வில் விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை எனக் குறிப்பிடப்பட்டுள்ளது.',
+            'கள ஆய்வு வருமானம் (ரூ.52,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+          ],
+        },
+      ),
+    ],
+  },
+  // Closed: rejected, the applicant lives in another taluk. Full history and a Tamil rejection letter.
+  {
+    nameTa: 'ராஜா க.',
+    name: 'Raja K',
+    parent: 'கணபதி',
+    villageTa: 'ரெட்டியார்பட்டி',
+    villageEn: 'Reddiarpatti',
+    purpose: 'சிறு தொழில் கடன்',
+    incomeType: 'SELF_EMPLOYED',
+    declared: 60000,
+    docs: [...BASE_DOCS, 'PAN'],
+    status: 'REJECTED',
+    submittedDaysAgo: 16,
+    fieldNotes:
+      'விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை. திருநெல்வேலி டவுனில் மனைவி, மகனுடன் வசித்து ஹார்டுவேர் கடை நடத்துகிறார். இந்த வீட்டில் பெற்றோர் மட்டும் உள்ளனர். கடை வருமானம் மாதம் சுமார் ரூ.25,000.',
+    observed: 300000,
+    riRecommendation: 'REJECT',
+    riRemarks:
+      'கள ஆய்வில் விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை எனக் குறிப்பிடப்பட்டுள்ளது.\nகள ஆய்வில் கண்ட வருமானம் அறிவித்ததை விட 400% அதிகம். சான்றில் சரிபார்க்கப்பட்ட வருமானம் ரூ.3,00,000 குறிப்பிடலாம்.',
+    certified: 300000,
+    decidedDaysAgo: 3,
+    decisionLetter: letter(
+      'ராஜா க.',
+      'கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் நிராகரிக்கப்படுகிறது: தாங்கள் பாளையங்கோட்டை வட்டத்தில் வசிக்கவில்லை என கள ஆய்வில் உறுதியானது; தாங்கள் வசிக்கும் திருநெல்வேலி வட்டாட்சியர் அலுவலகத்தில் விண்ணப்பிக்கவும். இதில் மறுப்பு இருப்பின் வட்டாட்சியர் அலுவலகத்தை அணுகலாம்.',
+    ),
+    events: [
+      submitted(16),
+      clerkForward(15),
+      vaoForward(
+        10,
+        'விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை. திருநெல்வேலி டவுனில் மனைவி, மகனுடன் வசித்து ஹார்டுவேர் கடை நடத்துகிறார். இந்த வீட்டில் பெற்றோர் மட்டும் உள்ளனர். கடை வருமானம் மாதம் சுமார் ரூ.25,000.',
+        'குடும்ப உறுப்பினர்கள்: மனைவி, மகன்\nவருமான ஆதாரங்கள்: கடை / சுயதொழில்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.3,00,000 (விண்ணப்பத்தில்: ரூ.60,000)',
+      ),
+      riReview(6, {
+        rec: 'REJECT',
+        income: 300000,
+        reasons: [
+          'கள ஆய்வில் விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை எனக் குறிப்பிடப்பட்டுள்ளது.',
+          'கள ஆய்வில் கண்ட வருமானம் அறிவித்ததை விட 400% அதிகம். சான்றில் சரிபார்க்கப்பட்ட வருமானம் ரூ.3,00,000 குறிப்பிடலாம்.',
+        ],
+      }),
+      {
+        by: 'TAHSILDAR',
+        action: 'REJECT',
+        from: 'TAHSILDAR_DECISION',
+        to: 'REJECTED',
+        day: 3,
+        hour: 16,
+        note: 'விண்ணப்பதாரர் பாளையங்கோட்டை வட்டத்தில் வசிக்கவில்லை; திருநெல்வேலி வட்டத்தில் விண்ணப்பிக்க வேண்டும்.',
+        aiSource: 'rules',
+        aiSuggestion: letter(
+          'ராஜா க.',
+          'கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் நிராகரிக்கப்படுகிறது: விண்ணப்பதாரர் பாளையங்கோட்டை வட்டத்தில் வசிக்கவில்லை; திருநெல்வேலி வட்டத்தில் விண்ணப்பிக்க வேண்டும். இதில் மறுப்பு இருப்பின் வட்டாட்சியர் அலுவலகத்தை அணுகலாம்.',
+        ),
+        finalText: letter(
+          'ராஜா க.',
+          'கீழ்க்கண்ட காரணத்தால் விண்ணப்பம் நிராகரிக்கப்படுகிறது: தாங்கள் பாளையங்கோட்டை வட்டத்தில் வசிக்கவில்லை என கள ஆய்வில் உறுதியானது; தாங்கள் வசிக்கும் திருநெல்வேலி வட்டாட்சியர் அலுவலகத்தில் விண்ணப்பிக்கவும். இதில் மறுப்பு இருப்பின் வட்டாட்சியர் அலுவலகத்தை அணுகலாம்.',
+        ),
+      },
+    ],
+  },
+  // Closed: approved; the Tahsildar added a line to the AI letter (the history shows the change).
+  {
+    nameTa: 'கலைச்செல்வி அ.',
+    name: 'Kalaiselvi A',
+    parent: 'அருணாசலம்',
+    villageTa: 'தருவை',
+    villageEn: 'Tharuvai',
+    purpose: 'பயிர்க் கடன்',
+    incomeType: 'FARMER',
+    declared: 70000,
+    docs: [...BASE_DOCS, 'LAND_RECORD'],
+    status: 'APPROVED',
+    submittedDaysAgo: 9,
+    fieldNotes: 'கணவர், மகன், மகள். 2 ஏக்கர் நெல் சாகுபடி, ஒரு பசு மாடு. ஆண்டு வருமானம் சுமார் ரூ.75,000.',
+    observed: 75000,
+    riRecommendation: 'APPROVE',
+    riRemarks: 'தேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.\nகள ஆய்வு வருமானம் (ரூ.75,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+    certified: 75000,
+    decidedDaysAgo: 1,
+    decisionLetter: letter(
+      'கலைச்செல்வி அ.',
+      'தங்கள் குடும்பத்தின் ஆண்டு வருமானம் ரூ.75,000 எனச் சரிபார்க்கப்பட்டு வருமானச் சான்றிதழ் வழங்கப்பட்டுள்ளது. இ-சேவை இணையதளத்தில் சான்றிதழைப் பதிவிறக்கம் செய்து, பயிர்க் கடனுக்காக தருவை தொடக்க வேளாண்மைக் கூட்டுறவு வங்கியில் சமர்ப்பிக்கலாம்.',
+    ),
+    events: [
+      submitted(9),
+      clerkForward(8),
+      vaoForward(
+        5,
+        'கணவர், மகன், மகள். 2 ஏக்கர் நெல் சாகுபடி, ஒரு பசு மாடு. ஆண்டு வருமானம் சுமார் ரூ.75,000.',
+        'குடும்ப உறுப்பினர்கள்: கணவர், மகன், மகள்\nவருமான ஆதாரங்கள்: விவசாயம், கால்நடை / பால்\nகண்டறிந்த ஆண்டு வருமானம்: ரூ.75,000 (விண்ணப்பத்தில்: ரூ.70,000)',
+      ),
+      riReview(3, {
+        rec: 'APPROVE',
+        income: 75000,
+        reasons: [
+          'தேவையான ஆவணங்கள் அனைத்தும் உள்ளன, பெயர் பொருந்துகிறது.',
+          'கள ஆய்வு வருமானம் (ரூ.75,000) அறிவித்ததுடன் ஒத்துப்போகிறது.',
+        ],
+      }),
+      {
+        by: 'TAHSILDAR',
+        action: 'APPROVE',
+        from: 'TAHSILDAR_DECISION',
+        to: 'APPROVED',
+        day: 1,
+        hour: 16,
+        aiSource: 'rules',
+        aiSuggestion: letter(
+          'கலைச்செல்வி அ.',
+          'தங்கள் குடும்பத்தின் ஆண்டு வருமானம் ரூ.75,000 எனச் சரிபார்க்கப்பட்டு வருமானச் சான்றிதழ் வழங்கப்பட்டுள்ளது. பயிர்க் கடன் நோக்கத்திற்காக இ-சேவை இணையதளத்தில் சான்றிதழைப் பதிவிறக்கம் செய்யலாம்.',
+        ),
+        finalText: letter(
+          'கலைச்செல்வி அ.',
+          'தங்கள் குடும்பத்தின் ஆண்டு வருமானம் ரூ.75,000 எனச் சரிபார்க்கப்பட்டு வருமானச் சான்றிதழ் வழங்கப்பட்டுள்ளது. இ-சேவை இணையதளத்தில் சான்றிதழைப் பதிவிறக்கம் செய்து, பயிர்க் கடனுக்காக தருவை தொடக்க வேளாண்மைக் கூட்டுறவு வங்கியில் சமர்ப்பிக்கலாம்.',
+        ),
+      },
+    ],
+  },
 ]
 
 const users = [
@@ -501,8 +897,10 @@ async function main() {
   let n = 41
   for (const a of apps) {
     const submittedAt = daysAgo(a.submittedDaysAgo, 10)
-    // A returned-then-resubmitted file restarts the 15-day clock; seed files keep their first date.
-    const dueAt = new Date(submittedAt.getTime() + 15 * DAY)
+    // A returned-then-resubmitted file restarts the 15-day clock on the day the documents came back.
+    const dueAt = new Date(
+      (a.dueFromDaysAgo !== undefined ? daysAgo(a.dueFromDaysAgo, 12) : submittedAt).getTime() + 15 * DAY,
+    )
     await prisma.application.create({
       data: {
         refNo: `REV103/PLK/2026/${String(n++).padStart(5, '0')}`,
