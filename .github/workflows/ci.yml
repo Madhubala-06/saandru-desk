@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Only for `prisma generate` (it reads the schema, it does not connect). No database or
+      # secrets are needed: the tests are pure functions and the AI code uses its rule fallback.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      # Generates Next.js route types (PageProps etc.) that TypeScript needs.
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx prettier --check .
+      - run: npm test
+      # Golden AI eval in rules mode (no key): fails on any unexpected check failure.
+      - run: npm run eval -- --strict
