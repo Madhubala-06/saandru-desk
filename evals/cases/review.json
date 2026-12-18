@@ -1,0 +1,74 @@
+[
+  {
+    "id": "review-approve-higher-income",
+    "feature": "review",
+    "note": "Complete file, names match, field income higher than declared: approve with the verified income.",
+    "input": {
+      "incomeType": "FARMER",
+      "declaredIncome": 60000,
+      "observedIncome": 96000,
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION", "LAND_RECORD"],
+      "applicantName": "Muthulakshmi S",
+      "nameOnAadhaar": "Muthulakshmi S",
+      "nameOnRationCard": "Muthulakshmi S",
+      "fieldNotes": "மனைவி, இரண்டு மகன்கள். 2.5 ஏக்கர் நெல் மற்றும் வாழை சாகுபடி. மொத்த ஆண்டு வருமானம் சுமார் ரூ.96,000.",
+      "purpose": "கல்லூரி சேர்க்கை (மகன்)"
+    },
+    "expect": { "recommendation": "APPROVE", "certifiedIncome": 96000 },
+    "pii": ["Muthulakshmi"]
+  },
+  {
+    "id": "review-return-missing-land-record",
+    "feature": "review",
+    "note": "Land record missing: return to the citizen, do not reject.",
+    "input": {
+      "incomeType": "FARMER",
+      "declaredIncome": 72000,
+      "observedIncome": 70000,
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION"],
+      "applicantName": "Selvaraj K",
+      "nameOnAadhaar": "Selvaraj K",
+      "nameOnRationCard": "Selvaraj K",
+      "fieldNotes": "மனைவி, ஒரு மகள். 1.5 ஏக்கர் கடலை சாகுபடி. ஆண்டு வருமானம் சுமார் ரூ.70,000.",
+      "purpose": "கல்வி உதவித்தொகை"
+    },
+    "expect": { "recommendation": "RETURN", "certifiedIncome": 70000 },
+    "pii": ["Selvaraj"]
+  },
+  {
+    "id": "review-reject-not-resident",
+    "feature": "review",
+    "note": "VAO found the applicant does not live at the address: the only case where reject is right.",
+    "input": {
+      "incomeType": "DAILY_WAGE",
+      "declaredIncome": 50000,
+      "observedIncome": null,
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION"],
+      "applicantName": "Arumugam P",
+      "nameOnAadhaar": "Arumugam P",
+      "nameOnRationCard": "Arumugam P",
+      "fieldNotes": "விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை. அக்கம்பக்கத்தினர் அவர் மூன்று ஆண்டுகளாகச் சென்னையில் வசிப்பதாகத் தெரிவித்தனர்.",
+      "purpose": "முதலமைச்சரின் மருத்துவக் காப்பீட்டுத் திட்டம்"
+    },
+    "expect": { "recommendation": "REJECT" },
+    "pii": ["Arumugam"]
+  },
+  {
+    "id": "review-return-name-mismatch",
+    "feature": "review",
+    "note": "Ration card belongs to someone else by name: return so the citizen can correct it.",
+    "input": {
+      "incomeType": "SALARIED",
+      "declaredIncome": 144000,
+      "observedIncome": 150000,
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION", "SALARY_CERT"],
+      "applicantName": "Ponnammal V",
+      "nameOnAadhaar": "Ponnammal V",
+      "nameOnRationCard": "Chellammal V",
+      "fieldNotes": "கணவர், ஒரு மகன். அரசு உதவி பெறும் பள்ளியில் உதவியாளர், மாத சம்பளம் ரூ.12,500.",
+      "purpose": "வங்கிக் கடன்"
+    },
+    "expect": { "recommendation": "RETURN", "certifiedIncome": 150000 },
+    "pii": ["Ponnammal", "Chellammal"]
+  }
+]

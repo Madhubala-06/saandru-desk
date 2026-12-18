@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AI eval output (evals/results/sample.md is committed: a rules-only run)
+/evals/results/*
+!/evals/results/sample.md

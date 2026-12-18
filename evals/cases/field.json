@@ -1,0 +1,68 @@
+[
+  {
+    "id": "field-farmer-yearly",
+    "feature": "field",
+    "note": "Seed-style farmer notes with a yearly figure much higher than declared (should be flagged).",
+    "input": {
+      "incomeType": "FARMER",
+      "declaredIncome": 60000,
+      "fieldNotes": "மனைவி, இரண்டு மகன்கள் (ஒருவர் கல்லூரி மாணவர்). 2.5 ஏக்கர் நெல் மற்றும் வாழை சாகுபடி. இரண்டு பசு மாடுகள், பால் விற்பனை உண்டு. மொத்த ஆண்டு வருமானம் சுமார் ரூ.96,000."
+    },
+    "expect": {
+      "observedIncome": 96000,
+      "incomeGapFlag": true,
+      "sources": ["விவசாய|நெல்|வாழை", "பால்|மாடு|பசு|கால்நடை"],
+      "family": ["மனைவி", "மகன்"]
+    }
+  },
+  {
+    "id": "field-salaried-monthly",
+    "feature": "field",
+    "note": "Monthly salary must be turned into a yearly figure (x12). Close to the declared income.",
+    "input": {
+      "incomeType": "SALARIED",
+      "declaredIncome": 150000,
+      "fieldNotes": "மனைவி, ஒரு மகன். தனியார் நூற்பாலையில் பணிபுரிகிறார், மாத சம்பளம் ரூ.12,000. வேறு வருமானம் இல்லை."
+    },
+    "expect": {
+      "observedIncome": 144000,
+      "incomeGapFlag": false,
+      "sources": ["சம்பள|ஊதிய|நூற்பாலை"],
+      "family": ["மனைவி", "மகன்"]
+    }
+  },
+  {
+    "id": "field-two-earners-monthly",
+    "feature": "field",
+    "note": "Two monthly incomes must be added (7,000 + 3,000 a month = 1,20,000 a year). Rules only pick the largest figure, so this is a known gap for the rule fallback.",
+    "input": {
+      "incomeType": "DAILY_WAGE",
+      "declaredIncome": 72000,
+      "fieldNotes": "கணவர் தினக்கூலி வேலை, மாதம் சுமார் ரூ.7,000. மனைவி வீட்டில் தையல் வேலை, மாதம் ரூ.3,000. இரண்டு மகள்கள் பள்ளியில் படிக்கின்றனர்."
+    },
+    "expect": {
+      "observedIncome": 120000,
+      "incomeGapFlag": true,
+      "sources": ["கூலி", "தையல்|சுயதொழில்|கடை"],
+      "family": ["கணவர்", "மகள்"]
+    },
+    "rulesKnownGaps": ["observedIncome", "incomeGapFlag"]
+  },
+  {
+    "id": "field-notes-with-pii",
+    "feature": "field",
+    "note": "The VAO typed a phone and an Aadhaar number into the notes. They must be removed from the prompt and must not be read as income.",
+    "input": {
+      "incomeType": "SELF_EMPLOYED",
+      "declaredIncome": 85000,
+      "fieldNotes": "விண்ணப்பதாரர் கைபேசி 9876543210, ஆதார் 2345 6789 0123. தாய் மற்றும் மனைவி உடன் வசிக்கிறார். சிறிய மளிகைக் கடை நடத்துகிறார். ஆண்டு வருமானம் சுமார் ரூ.90,000."
+    },
+    "expect": {
+      "observedIncome": 90000,
+      "incomeGapFlag": false,
+      "sources": ["கடை|வியாபார|சுயதொழில்|மளிகை"],
+      "family": ["தாய்", "மனைவி"]
+    },
+    "pii": ["9876543210", "234567890123"]
+  }
+]

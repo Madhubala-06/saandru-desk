@@ -3,26 +3,66 @@
 // so the app works fully without AI. The result always says which source was used.
 // Only the facts needed for the task are sent: no Aadhaar numbers, phone numbers or applicant names.
 
-import { callGemini, geminiConfigured, parseJson, redactPII } from './gemini'
+import { callGeminiDetailed, errorKind, geminiConfigured, parseJson, redactPII, type AiFeature } from './gemini'
 import type { DocCheckItem, IncomeType, NameMatch } from '../documents'
 import { extractYearlyIncome, incomeDifference } from '../income'
 import { INCOME_TYPE_LABELS, RECOMMENDATION_LABELS } from '../labels'
 import type { Recommendation } from '../workflow'
 
 export type AiSource = 'gemini' | 'rules'
-export type AiResult<T = undefined> = { source: AiSource; text: string; data?: T; fallbackReason?: string }
+// Why rules were used instead of the model: no key set, the model call failed, or the user hit
+// the AI rate limit (see src/lib/limits.ts).
+export type FallbackReason = 'no-key' | 'ai-error' | 'rate-limit'
+// Server-side details for usage tracking and evaluation. Stripped before the result reaches the browser.
+export type AiMeta = {
+  model?: string
+  cached?: boolean
+  inputTokens?: number
+  outputTokens?: number
+  attempts?: number
+  error?: string
+}
+export type AiResult<T = undefined> = {
+  source: AiSource
+  text: string
+  data?: T
+  fallbackReason?: FallbackReason
+  meta?: AiMeta
+}
+// Options for every assist function. `rulesOnly` skips the model (used by the rate limit).
+export type AssistOptions = { rulesOnly?: FallbackReason }
 
 const STYLE =
   'நீங்கள் தமிழ்நாடு வட்ட அலுவலக ஊழியர்களுக்கு உதவும் உதவியாளர். எளிய, மரியாதையான தமிழில் சுருக்கமாக எழுதுங்கள். ' +
   'கற்பனையான தகவல்களைச் சேர்க்க வேண்டாம். உங்கள் பதில் ஒரு பரிந்துரை மட்டுமே; அதை உரையில் குறிப்பிட வேண்டாம்.'
 
-async function withFallback<T>(run: () => Promise<AiResult<T>>, rules: () => AiResult<T>): Promise<AiResult<T>> {
+async function withFallback<T>(
+  run: () => Promise<AiResult<T>>,
+  rules: () => AiResult<T>,
+  opts?: AssistOptions,
+): Promise<AiResult<T>> {
+  if (opts?.rulesOnly) return { ...rules(), fallbackReason: opts.rulesOnly }
   if (!geminiConfigured()) return { ...rules(), fallbackReason: 'no-key' }
   try {
     return await run()
   } catch (err) {
     console.warn('[ai] falling back to rules:', err instanceof Error ? err.message : err)
-    return { ...rules(), fallbackReason: 'ai-error' }
+    return { ...rules(), fallbackReason: 'ai-error', meta: { error: errorKind(err) } }
+  }
+}
+
+// Calls the model and keeps the usage details next to the text.
+async function ask(feature: AiFeature, prompt: string, json = false): Promise<{ text: string; meta: AiMeta }> {
+  const r = await callGeminiDetailed(prompt, { json, feature })
+  return {
+    text: r.text,
+    meta: {
+      model: r.model,
+      cached: r.cached,
+      inputTokens: r.inputTokens,
+      outputTokens: r.outputTokens,
+      attempts: r.attempts,
+    },
   }
 }
 
@@ -62,17 +102,24 @@ export function docCheckRules(input: DocAssistInput): AiResult {
   return { source: 'rules', text: lines.join('\n') }
 }
 
-export async function docCheckAssist(input: DocAssistInput): Promise<AiResult> {
-  return withFallback(
-    async () => {
-      const prompt = `${STYLE}
+// The exact prompt sent to the model. Only the income type, the names of missing documents and
+// the match result per document: no applicant name, Aadhaar or phone number.
+export function docCheckPrompt(input: DocAssistInput): string {
+  return `${STYLE}
 வருமானச் சான்றிதழ் (REV-103) விண்ணப்பம். வருமான வகை: ${INCOME_TYPE_LABELS[input.incomeType].ta}.
 விடுபட்ட ஆவணங்கள்: ${input.missing.map((m) => m.ta).join(', ') || 'இல்லை'}.
 பெயர் ஒப்பீடு: ${input.names.map((n) => `${n.documentTa}: ${n.result === 'match' ? 'பொருந்துகிறது' : n.result === 'minor' ? 'சிறு எழுத்து வேறுபாடு' : 'பொருந்தவில்லை'}`).join('; ')}.
 பணி: விடுபட்டவை அல்லது பெயர் பொருந்தாமை இருந்தால், விண்ணப்பதாரரிடம் நேரடியாகப் பேசுவது போல ("நீங்கள்" என்று) 3-5 வரிகளில் ஒரு எளிய தமிழ்ச் செய்தி எழுதுங்கள்: என்ன தேவை, எங்கே சமர்ப்பிப்பது (அருகிலுள்ள இ-சேவை மையம்). அலுவலருக்கான அறிவுரைகளைச் சேர்க்க வேண்டாம். எல்லாம் சரியாக இருந்தால், எழுத்தருக்கு "கள ஆய்வுக்கு அனுப்பலாம்" என்று 1-2 வரிகளில் சொல்லுங்கள். பெயர்கள் அல்லது எண்களைக் கற்பனை செய்ய வேண்டாம்.`
-      return { source: 'gemini', text: await callGemini(prompt) }
+}
+
+export async function docCheckAssist(input: DocAssistInput, opts?: AssistOptions): Promise<AiResult> {
+  return withFallback(
+    async () => {
+      const r = await ask('doc', docCheckPrompt(input))
+      return { source: 'gemini', text: r.text, meta: r.meta }
     },
     () => docCheckRules(input),
+    opts,
   )
 }
 
@@ -123,21 +170,27 @@ export function fieldRules(input: FieldAssistInput): AiResult<FieldSummary> {
   const notes = input.fieldNotes
   const familyMembers = FAMILY_WORDS.filter(([re]) => re.test(notes)).map(([, label]) => label)
   const incomeSources = INCOME_WORDS.filter(([re]) => re.test(notes)).map(([, label]) => label)
-  const observedIncome = input.observedIncome ?? extractYearlyIncome(notes)
+  // Aadhaar and phone numbers are removed first so they are never read as an income figure.
+  const observedIncome = input.observedIncome ?? extractYearlyIncome(redactPII(notes))
   const data: FieldSummary = { familyMembers, incomeSources, observedIncome, summary: '' }
   return { source: 'rules', text: formatFieldSummary(data, input.declaredIncome), data }
 }
 
-export async function fieldAssist(input: FieldAssistInput): Promise<AiResult<FieldSummary>> {
-  if (!input.fieldNotes.trim()) return fieldRules(input)
-  return withFallback(
-    async () => {
-      const prompt = `${STYLE}
+// Field notes are scrubbed of Aadhaar and phone numbers before they are sent.
+export function fieldPrompt(input: FieldAssistInput): string {
+  return `${STYLE}
 கிராம நிர்வாக அலுவலரின் கள ஆய்வுக் குறிப்பு கீழே உள்ளது. விண்ணப்பதாரர் அறிவித்த ஆண்டு வருமானம்: ${rupees(input.declaredIncome)}.
 குறிப்பு:
 """${redactPII(input.fieldNotes)}"""
 இதை JSON ஆக மட்டும் தாருங்கள்: {"familyMembers": [உறவுமுறை மட்டும், எ.கா. "மனைவி", "மகன் (படிப்பு)"], "incomeSources": [தமிழில் சுருக்கமாக], "observedIncome": குறிப்பில் உள்ள மொத்த ஆண்டு வருமானம் எண்ணாக (மாத வருமானம் என்றால் ×12) அல்லது null, "summary": "ஒரு வரி சுருக்கம்"}. குறிப்பில் இல்லாததைச் சேர்க்க வேண்டாம்.`
-      const data = parseJson<FieldSummary>(await callGemini(prompt, { json: true }))
+}
+
+export async function fieldAssist(input: FieldAssistInput, opts?: AssistOptions): Promise<AiResult<FieldSummary>> {
+  if (!input.fieldNotes.trim()) return fieldRules(input)
+  return withFallback(
+    async () => {
+      const r = await ask('field', fieldPrompt(input), true)
+      const data = parseJson<FieldSummary>(r.text)
       const clean: FieldSummary = {
         familyMembers: Array.isArray(data.familyMembers) ? data.familyMembers.map(String) : [],
         incomeSources: Array.isArray(data.incomeSources) ? data.incomeSources.map(String) : [],
@@ -155,9 +208,10 @@ export async function fieldAssist(input: FieldAssistInput): Promise<AiResult<Fie
       ) {
         text += `\nகவனிக்க: குறிப்பின்படி AI கணக்கிட்ட வருமானம் ${rupees(aiEstimate)}. நீங்கள் உள்ளிட்ட தொகையைச் சரிபார்க்கவும்.`
       }
-      return { source: 'gemini', text, data: clean }
+      return { source: 'gemini', text, data: clean, meta: r.meta }
     },
     () => fieldRules(input),
+    opts,
   )
 }
 
@@ -214,11 +268,9 @@ export function reviewRules(input: ReviewInput): AiResult<ReviewSuggestion> {
   return { source: 'rules', text: formatReview(data), data }
 }
 
-export async function reviewAssist(input: ReviewInput): Promise<AiResult<ReviewSuggestion>> {
-  return withFallback(
-    async () => {
-      const diff = incomeDifference(input.declaredIncome, input.observedIncome)
-      const prompt = `${STYLE}
+export function reviewPrompt(input: ReviewInput): string {
+  const diff = incomeDifference(input.declaredIncome, input.observedIncome)
+  return `${STYLE}
 வருவாய் ஆய்வாளருக்காக வருமானச் சான்றிதழ் கோப்பைச் சுருக்கி ஒரு பரிந்துரை தாருங்கள் (இது பரிந்துரை மட்டுமே).
 உண்மைகள்:
 - வருமான வகை: ${INCOME_TYPE_LABELS[input.incomeType].ta}; நோக்கம்: ${input.purpose}
@@ -228,7 +280,13 @@ export async function reviewAssist(input: ReviewInput): Promise<AiResult<ReviewS
 - VAO குறிப்பு: """${redactPII(input.fieldNotes ?? '')}"""
 விதிகள்: வருமானத் தொகையைப் பொறுத்து நிராகரிக்க வேண்டாம்; சான்றில் சரிபார்க்கப்பட்ட வருமானம் குறிப்பிடப்படும். ஆவணம் விடுபட்டால் அல்லது பெயர் பொருந்தாவிட்டால் RETURN. விண்ணப்பதாரர் அங்கு வசிக்கவில்லை அல்லது தகவல் பொய் என்றால் மட்டும் REJECT.
 JSON மட்டும்: {"recommendation": "APPROVE" | "REJECT" | "RETURN", "reasons": ["2-4 சுருக்கமான தமிழ்க் காரணங்கள்"], "certifiedIncome": எண்}`
-      const data = parseJson<ReviewSuggestion>(await callGemini(prompt, { json: true }))
+}
+
+export async function reviewAssist(input: ReviewInput, opts?: AssistOptions): Promise<AiResult<ReviewSuggestion>> {
+  return withFallback(
+    async () => {
+      const r = await ask('review', reviewPrompt(input), true)
+      const data = parseJson<ReviewSuggestion>(r.text)
       const rec: Recommendation = ['APPROVE', 'REJECT', 'RETURN'].includes(data.recommendation)
         ? data.recommendation
         : 'APPROVE'
@@ -240,9 +298,10 @@ JSON மட்டும்: {"recommendation": "APPROVE" | "REJECT" | "RETURN", 
             ? Math.round(data.certifiedIncome)
             : (input.observedIncome ?? input.declaredIncome),
       }
-      return { source: 'gemini', text: formatReview(clean), data: clean }
+      return { source: 'gemini', text: formatReview(clean), data: clean, meta: r.meta }
     },
     () => reviewRules(input),
+    opts,
   )
 }
 
@@ -274,19 +333,29 @@ export function letterRules(input: LetterInput): AiResult {
   return { source: 'rules', text: `${head}\n${body}\n\nவட்டாட்சியர்,\nபாளையங்கோட்டை வட்டம்.` }
 }
 
-export async function letterAssist(input: LetterInput, applicantNameTa: string): Promise<AiResult> {
-  const result = await withFallback(
-    async () => {
-      const kind =
-        input.decision === 'APPROVE' ? 'ஒப்புதல்' : input.decision === 'RETURN' ? 'திருப்பி அனுப்புதல்' : 'நிராகரிப்பு'
-      const prompt = `${STYLE}
+// The applicant's name is never sent: the model writes a placeholder that is filled in on the
+// server. The officer's reason is scrubbed of Aadhaar and phone numbers.
+export function letterPrompt(input: LetterInput): string {
+  const kind = input.decision === 'APPROVE' ? 'ஒப்புதல்' : input.decision === 'RETURN' ? 'திருப்பி அனுப்புதல்' : 'நிராகரிப்பு'
+  return `${STYLE}
 வட்டாட்சியர் சார்பாக விண்ணப்பதாரருக்கு ஒரு சுருக்கமான, மரியாதையான தமிழ்க் கடிதம் (5-7 வரிகள்) எழுதுங்கள்.
 முடிவு: ${kind}. விண்ணப்ப எண்: ${input.refNo}. இது வருமானச் சான்றிதழ் (REV-103) விண்ணப்பம். சான்றிதழ் தேவைப்படும் நோக்கம்: ${input.purpose} (இது விண்ணப்பத்தின் வகை அல்ல; கடிதத்தில் "வருமானச் சான்றிதழ் விண்ணப்பம்" என்றே குறிப்பிடவும்).
-${input.decision === 'APPROVE' ? `சரிபார்க்கப்பட்ட ஆண்டு வருமானம்: ${rupees(input.certifiedIncome)}. சான்றிதழை இ-சேவையில் பதிவிறக்கலாம் எனக் குறிப்பிடவும்.` : `காரணம்: ${input.reason}. அடுத்து என்ன செய்யலாம் எனக் குறிப்பிடவும்.`}
+${input.decision === 'APPROVE' ? `சரிபார்க்கப்பட்ட ஆண்டு வருமானம்: ${rupees(input.certifiedIncome)}. சான்றிதழை இ-சேவையில் பதிவிறக்கலாம் எனக் குறிப்பிடவும்.` : `காரணம்: ${redactPII(input.reason)}. அடுத்து என்ன செய்யலாம் எனக் குறிப்பிடவும்.`}
 விண்ணப்பதாரர் பெயருக்குப் பதிலாக ${NAME_PLACEHOLDER} என்று மட்டும் எழுதுங்கள். "அன்புள்ள ${NAME_PLACEHOLDER}," எனத் தொடங்கி "வட்டாட்சியர், பாளையங்கோட்டை வட்டம்." என முடிக்கவும்.`
-      return { source: 'gemini', text: await callGemini(prompt) }
+}
+
+export async function letterAssist(
+  input: LetterInput,
+  applicantNameTa: string,
+  opts?: AssistOptions,
+): Promise<AiResult> {
+  const result = await withFallback(
+    async () => {
+      const r = await ask('letter', letterPrompt(input))
+      return { source: 'gemini', text: r.text, meta: r.meta }
     },
     () => letterRules(input),
+    opts,
   )
   return { ...result, text: result.text.split(NAME_PLACEHOLDER).join(applicantNameTa) }
 }

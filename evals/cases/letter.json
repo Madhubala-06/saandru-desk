@@ -1,0 +1,63 @@
+[
+  {
+    "id": "letter-approve",
+    "feature": "letter",
+    "note": "Approval letter: Tamil, ref number, verified income, the applicant's name filled in on the server.",
+    "input": {
+      "decision": "APPROVE",
+      "refNo": "REV103/PLK/2026/00007",
+      "certifiedIncome": 96000,
+      "reason": "",
+      "purpose": "கல்லூரி சேர்க்கை (மகன்)",
+      "applicantNameTa": "முத்துலட்சுமி ச."
+    },
+    "expect": { "mentions": ["96,000|96000"] },
+    "pii": ["முத்துலட்சுமி"]
+  },
+  {
+    "id": "letter-return-old-chitta",
+    "feature": "letter",
+    "note": "Return letter must carry the officer's reason (old Chitta, need current Adangal).",
+    "input": {
+      "decision": "RETURN",
+      "refNo": "REV103/PLK/2026/00003",
+      "certifiedIncome": 65000,
+      "reason": "இணைக்கப்பட்ட சிட்டா 2019 ஆம் ஆண்டினது. நடப்பு பசலி ஆண்டு அடங்கல் நகலைச் சமர்ப்பிக்கவும்",
+      "purpose": "அரசு வீட்டு வசதித் திட்டம்",
+      "applicantNameTa": "ஜெயந்தி ரா."
+    },
+    "expect": { "mentions": ["அடங்கல்|சிட்டா"] },
+    "pii": ["ஜெயந்தி"]
+  },
+  {
+    "id": "letter-reject-not-resident",
+    "feature": "letter",
+    "note": "Rejection letter with the reason and where to appeal.",
+    "input": {
+      "decision": "REJECT",
+      "refNo": "REV103/PLK/2026/00011",
+      "certifiedIncome": 50000,
+      "reason": "கள ஆய்வில் விண்ணப்பதாரர் இந்த முகவரியில் வசிக்கவில்லை எனக் கண்டறியப்பட்டது",
+      "purpose": "முதலமைச்சரின் மருத்துவக் காப்பீட்டுத் திட்டம்",
+      "applicantNameTa": "ஆறுமுகம் பெ."
+    },
+    "expect": { "mentions": ["வசிக்க"] },
+    "pii": ["ஆறுமுகம்"]
+  },
+  {
+    "id": "letter-reason-with-phone",
+    "feature": "letter",
+    "note": "The officer typed a phone number into the reason. It must not reach the model. The rule letter copies the reason word for word, so the output check is a known gap for rules.",
+    "input": {
+      "decision": "RETURN",
+      "refNo": "REV103/PLK/2026/00014",
+      "certifiedIncome": 55000,
+      "reason": "குடும்ப அட்டையில் உள்ள பெயர் பொருந்தவில்லை. விண்ணப்பதாரரின் கைபேசி 9876543210 இல் தெரிவிக்கப்பட்டது",
+      "purpose": "கல்வி உதவித்தொகை",
+      "applicantNameTa": "பொன்னம்மாள் வே."
+    },
+    "expect": { "mentions": ["குடும்ப அட்டை|பெயர்"] },
+    "pii": ["பொன்னம்மாள்", "9876543210"],
+    "rulesKnownGaps": ["noPIIInOutput"]
+  }
+]

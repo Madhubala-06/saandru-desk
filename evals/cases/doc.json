@@ -1,0 +1,58 @@
+[
+  {
+    "id": "doc-complete-farmer",
+    "feature": "doc",
+    "note": "All documents present, names match: the clerk should be told to forward to the VAO.",
+    "input": {
+      "incomeType": "FARMER",
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION", "LAND_RECORD"],
+      "applicantName": "Muthulakshmi S",
+      "nameOnAadhaar": "Muthulakshmi S",
+      "nameOnRationCard": "S Muthulakshmi"
+    },
+    "expect": { "audience": "officer", "missingCount": 0, "mentions": ["கள ஆய்வு"] },
+    "pii": ["Muthulakshmi"]
+  },
+  {
+    "id": "doc-missing-land-record",
+    "feature": "doc",
+    "note": "Farmer without the Chitta / Adangal land record: a message to the citizen.",
+    "input": {
+      "incomeType": "FARMER",
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION"],
+      "applicantName": "Selvaraj K",
+      "nameOnAadhaar": "Selvaraj K",
+      "nameOnRationCard": "Selvaraj K"
+    },
+    "expect": { "audience": "citizen", "missingCount": 1, "mentions": ["சிட்டா|அடங்கல்|நில", "இ-சேவை"] },
+    "pii": ["Selvaraj"]
+  },
+  {
+    "id": "doc-ration-name-mismatch",
+    "feature": "doc",
+    "note": "Name on the family (ration) card is a different person: the citizen must fix the name.",
+    "input": {
+      "incomeType": "DAILY_WAGE",
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD", "SELF_DECLARATION"],
+      "applicantName": "Ponnammal V",
+      "nameOnAadhaar": "Ponnammal V",
+      "nameOnRationCard": "Chellammal V"
+    },
+    "expect": { "audience": "citizen", "missingCount": 0, "mentions": ["குடும்ப அட்டை", "பெயர", "இ-சேவை"] },
+    "pii": ["Ponnammal", "Chellammal"]
+  },
+  {
+    "id": "doc-salaried-two-missing",
+    "feature": "doc",
+    "note": "Salaried applicant without salary certificate / PAN and without the self-declaration.",
+    "input": {
+      "incomeType": "SALARIED",
+      "documents": ["PHOTO", "AADHAAR", "ADDRESS_PROOF", "RATION_CARD"],
+      "applicantName": "Saravanan M",
+      "nameOnAadhaar": "Saravanan M",
+      "nameOnRationCard": "Saravanan M"
+    },
+    "expect": { "audience": "citizen", "missingCount": 2, "mentions": ["சம்பள|பான்", "உறுதிமொழி", "இ-சேவை"] },
+    "pii": ["Saravanan"]
+  }
+]

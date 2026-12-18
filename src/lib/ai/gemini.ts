@@ -10,11 +10,27 @@ export function geminiConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim())
 }
 
+// The four places AI helps, used for model routing and usage tracking.
+export type AiFeature = 'doc' | 'field' | 'review' | 'letter'
+
+// Model routing: each feature can use its own model (GEMINI_MODEL_DOC, GEMINI_MODEL_FIELD,
+// GEMINI_MODEL_REVIEW, GEMINI_MODEL_LETTER), else GEMINI_MODEL, else the default.
+// For example, keep the cheap model for short messages and use a stronger one for the RI review.
+export function modelFor(feature?: AiFeature): string {
+  const own = feature ? process.env[`GEMINI_MODEL_${feature.toUpperCase()}`]?.trim() : undefined
+  return own || process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
+}
+
+// One model answer plus what it cost. Tokens come from Gemini's usageMetadata
+// (output includes "thinking" tokens, which are billed as output).
+type Answer = { text: string; inputTokens: number; outputTokens: number; attempts: number }
+export type GeminiResult = Answer & { model: string; cached: boolean; latencyMs: number }
+
 // Answers already given by this server instance, keyed by a hash of model + output mode +
 // prompt. Every prompt is built from one step's template and that step's inputs, so the key is
 // effectively "step + input". Holds the promise, so two identical requests at the same time
 // share one model call. Failed calls are not kept.
-const answers = new LruCache<Promise<string>>(100, 10 * 60_000)
+const answers = new LruCache<Promise<Answer>>(100, 10 * 60_000)
 
 export function promptKey(model: string, json: boolean, prompt: string): string {
   return createHash('sha256')
@@ -22,22 +38,43 @@ export function promptKey(model: string, json: boolean, prompt: string): string 
     .digest('base64url')
 }
 
-export async function callGemini(prompt: string, opts: { json?: boolean } = {}): Promise<string> {
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
+type CallOptions = { json?: boolean; feature?: AiFeature }
+
+export async function callGemini(prompt: string, opts: CallOptions = {}): Promise<string> {
+  return (await callGeminiDetailed(prompt, opts)).text
+}
+
+// Like callGemini, but also says which model answered, whether the answer came from the cache
+// (no tokens spent), how long it took and how many tokens it used.
+export async function callGeminiDetailed(prompt: string, opts: CallOptions = {}): Promise<GeminiResult> {
+  const started = Date.now()
+  const model = modelFor(opts.feature)
   const key = promptKey(model, Boolean(opts.json), prompt)
   const cached = answers.get(key)
-  if (cached) return cached
-  const pending = callWithRetry(prompt, opts)
+  if (cached) {
+    const a = await cached
+    return {
+      text: a.text,
+      inputTokens: 0,
+      outputTokens: 0,
+      attempts: 0,
+      model,
+      cached: true,
+      latencyMs: Date.now() - started,
+    }
+  }
+  const pending = callWithRetry(prompt, model, opts)
   answers.set(key, pending)
   pending.catch(() => answers.delete(key))
-  return pending
+  const a = await pending
+  return { ...a, model, cached: false, latencyMs: Date.now() - started }
 }
 
 // Gemini sometimes answers 429/503 when busy. Try once more after a short pause, then give up
 // so the caller can fall back to rules.
-async function callWithRetry(prompt: string, opts: { json?: boolean }): Promise<string> {
+async function callWithRetry(prompt: string, model: string, opts: CallOptions): Promise<Answer> {
   try {
-    return await callGeminiOnce(prompt, opts)
+    return { ...(await callGeminiOnce(prompt, model, opts)), attempts: 1 }
   } catch (err) {
     if (!(
       err instanceof Error &&
@@ -45,14 +82,18 @@ async function callWithRetry(prompt: string, opts: { json?: boolean }): Promise<
     ))
       throw err
     await new Promise((r) => setTimeout(r, 800))
-    return callGeminiOnce(prompt, opts)
+    return { ...(await callGeminiOnce(prompt, model, opts)), attempts: 2 }
   }
 }
 
-async function callGeminiOnce(prompt: string, opts: { json?: boolean }): Promise<string> {
+type GeminiBody = {
+  candidates?: { content?: { parts?: { text?: string }[] } }[]
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number }
+}
+
+async function callGeminiOnce(prompt: string, model: string, opts: CallOptions): Promise<Omit<Answer, 'attempts'>> {
   const key = process.env.GEMINI_API_KEY?.trim()
   if (!key) throw new Error('GEMINI_API_KEY not set')
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   try {
@@ -71,13 +112,29 @@ async function callGeminiOnce(prompt: string, opts: { json?: boolean }): Promise
       signal: controller.signal,
     })
     if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`)
-    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+    const body = (await res.json()) as GeminiBody
     const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? ''
     if (!text.trim()) throw new Error('Gemini returned empty text')
-    return text.trim()
+    const usage = body.usageMetadata ?? {}
+    return {
+      text: text.trim(),
+      inputTokens: usage.promptTokenCount ?? 0,
+      outputTokens: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+    }
   } finally {
     clearTimeout(timer)
   }
+}
+
+// Short, non-secret label for why a model call failed (stored with the usage record).
+export function errorKind(err: unknown): string {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+  const http = msg.match(/HTTP (\d{3})/)
+  if (http) return `http-${http[1]}`
+  if (/abort/i.test(msg)) return 'timeout'
+  if (/JSON|Unexpected token/i.test(msg)) return 'bad-json'
+  if (/empty text/.test(msg)) return 'empty'
+  return 'error'
 }
 
 // Remove anything that looks like an Aadhaar number (12 digits) or phone number (10 digits)
