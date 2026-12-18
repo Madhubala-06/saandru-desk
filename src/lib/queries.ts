@@ -4,6 +4,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { connection } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from './db'
+import { summariseUsage } from './ai/usage-summary'
 import { checkDocuments, checkNames } from './documents'
 import { daysBetween, daysLeft, urgencyOf } from './sla'
 import { sameText } from './word-diff'
@@ -195,6 +196,19 @@ export async function getInsights() {
     aiAcceptedAsIs: accepted,
     open,
   }
+}
+
+// AI usage over the last 30 days, per feature (AiCall rows written by src/app/actions/ai.ts).
+export const AI_USAGE_DAYS = 30
+export async function getAiUsage() {
+  await connection()
+  const rows = await prisma.aiCall.groupBy({
+    by: ['feature', 'source'],
+    where: { createdAt: { gte: new Date(Date.now() - AI_USAGE_DAYS * 86_400_000) } },
+    _count: { _all: true },
+    _sum: { latencyMs: true, inputTokens: true, outputTokens: true, costUsd: true },
+  })
+  return summariseUsage(rows)
 }
 
 // Files per status in one grouped query, shared by everything in the same request (cache()):

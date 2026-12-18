@@ -101,3 +101,36 @@ model Event {
   @@index([applicationId, createdAt])
   @@index([action])
 }
+
+// One row per AI suggestion request: which feature, where the answer came from, how long it
+// took, tokens and an estimated cost. Written after the response (never blocks the officer).
+// Also counted for the per-user AI rate limit. No foreign keys, so it never affects workflow tables.
+model AiCall {
+  id             String   @id @default(cuid())
+  feature        String // doc | field | review | letter
+  model          String?
+  source         String // gemini | cache | rules
+  fallbackReason String? // no-key | ai-error | rate-limit
+  error          String? // short label like http-429 or timeout, never the raw message
+  latencyMs      Int
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  costUsd        Float    @default(0) // estimate from AI_PRICE_*_PER_M
+  userId         String?
+  role           String?
+  applicationId  String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// Login attempts per email, for the login throttle (src/lib/limits.ts).
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}

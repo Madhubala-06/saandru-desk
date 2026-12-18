@@ -73,7 +73,9 @@ export function AiBox<T>({
       ? t('ai.off')
       : result?.fallbackReason === 'ai-error'
         ? t('ai.unavailable')
-        : null
+        : result?.fallbackReason === 'rate-limit'
+          ? t('ai.rateLimited')
+          : null
 
   return (
     <div className="flex flex-col gap-2">

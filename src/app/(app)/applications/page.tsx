@@ -6,7 +6,8 @@ import { AllApplicationsSkeleton, MetricsSkeleton } from '@/components/skeletons
 import { withUserRole } from '@/lib/auth'
 import { translator, type Lang } from '@/lib/i18n'
 import { getLang } from '@/lib/lang'
-import { getAllApplications, getInsights } from '@/lib/queries'
+import { formatUsd, type AiUsage } from '@/lib/ai/usage-summary'
+import { AI_USAGE_DAYS, getAiUsage, getAllApplications, getInsights } from '@/lib/queries'
 
 export default function AllApplicationsPage({ searchParams }: PageProps<'/applications'>) {
   return (
@@ -28,7 +29,9 @@ async function AllApplications({ searchParams }: { searchParams: PageProps<'/app
       if (role !== 'TAHSILDAR') return null
       const insights = getInsights()
       insights.catch(() => {})
-      return { list: await getAllApplications(filters), insights }
+      const aiUsage = getAiUsage()
+      aiUsage.catch(() => {})
+      return { list: await getAllApplications(filters), insights, aiUsage }
     }),
     getLang(),
   ])
@@ -45,6 +48,10 @@ async function AllApplications({ searchParams }: { searchParams: PageProps<'/app
           <Metrics insights={data.insights} lang={lang} />
         </Suspense>
       </section>
+
+      <Suspense fallback={null}>
+        <AiUsageBlock usage={data.aiUsage} lang={lang} />
+      </Suspense>
 
       <div className="flex flex-col gap-3">
         <ApplicationFilters
@@ -85,5 +92,74 @@ async function Metrics({ insights, lang }: { insights: ReturnType<typeof getInsi
         </div>
       ))}
     </dl>
+  )
+}
+
+// One quiet line; open it for the per-feature table. Read from the AiCall table.
+async function AiUsageBlock({ usage, lang }: { usage: Promise<AiUsage>; lang: Lang }) {
+  const u = await usage.catch(() => null)
+  if (!u) return null
+  const { t } = translator(lang)
+  const pct = (n: number | null) => (n === null ? '—' : `${n}%`)
+  const ms = (n: number | null) => (n === null ? '—' : `${n} ms`)
+  const num = (n: number) => n.toLocaleString(lang === 'ta' ? 'ta-IN' : 'en-IN')
+  const rows = [
+    ...u.byFeature.map((f) => ({ key: f.feature, label: t(`aiu.f.${f.feature}`), ...f })),
+    { key: 'total', label: t('aiu.total'), ...u.total },
+  ]
+  return (
+    <details className="group -mt-2 text-xs text-muted" data-testid="ai-usage">
+      <summary className="cursor-pointer select-none hover:text-ink">
+        <span className="font-medium text-ink">{t('aiu.title', { days: AI_USAGE_DAYS })}</span>
+        {' · '}
+        {u.total.calls
+          ? t('aiu.summary', {
+              calls: num(u.total.calls),
+              cache: pct(u.total.cachePct),
+              fallback: pct(u.total.fallbackPct),
+              cost: formatUsd(u.total.costUsd),
+            })
+          : t('aiu.none')}
+      </summary>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-left tabular-nums">
+          <thead>
+            <tr className="border-b border-line">
+              {(
+                [
+                  'aiu.feature',
+                  'aiu.calls',
+                  'aiu.cache',
+                  'aiu.fallback',
+                  'aiu.latency',
+                  'aiu.tokens',
+                  'aiu.cost',
+                ] as const
+              ).map((k) => (
+                <th key={k} scope="col" className="py-1.5 pr-4 font-normal">
+                  {t(k)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="text-ink">
+            {rows.map((r) => (
+              <tr key={r.key} className={r.key === 'total' ? 'border-t border-line font-medium' : undefined}>
+                <th scope="row" className="py-1.5 pr-4 font-normal">
+                  {r.label}
+                </th>
+                <td className="py-1.5 pr-4">{num(r.calls)}</td>
+                <td className="py-1.5 pr-4">{pct(r.cachePct)}</td>
+                <td className="py-1.5 pr-4">{pct(r.fallbackPct)}</td>
+                <td className="py-1.5 pr-4">{ms(r.avgLatencyMs)}</td>
+                <td className="py-1.5 pr-4">{num(r.tokens)}</td>
+                <td className="py-1.5 pr-4">{formatUsd(r.costUsd)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-1.5">{t('aiu.note')}</p>
+      </div>
+    </details>
   )
 }
