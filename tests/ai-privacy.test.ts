@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { docCheckPrompt, fieldPrompt, fieldRules, letterPrompt, reviewPrompt } from '@/lib/ai/assist'
+import { docCheckAssist, docCheckPrompt, fieldPrompt, fieldRules, letterPrompt, reviewPrompt } from '@/lib/ai/assist'
 import { estimateCostUsd } from '@/lib/ai/cost'
 import { callGeminiDetailed, errorKind, modelFor, redactPII } from '@/lib/ai/gemini'
 import { checkDocuments, checkNames } from '@/lib/documents'
@@ -124,6 +124,15 @@ describe('model routing, usage and cost', () => {
     process.env.AI_PRICE_INPUT_PER_M = '1'
     process.env.AI_PRICE_OUTPUT_PER_M = '2'
     expect(estimateCostUsd(500_000, 250_000)).toBeCloseTo(1)
+  })
+
+  it('uses rules without calling the model when the user is rate limited', async () => {
+    process.env.GEMINI_API_KEY = 'test-key'
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const r = await docCheckAssist({ incomeType: 'DAILY_WAGE', missing: [], names: [] }, { rulesOnly: 'rate-limit' })
+    expect(r).toMatchObject({ source: 'rules', fallbackReason: 'rate-limit' })
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('labels failures without leaking details', () => {
